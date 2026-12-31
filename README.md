@@ -1,0 +1,20 @@
+# ExecuTorch × Qualcomm NPU 實作課
+
+在瀏覽器裡學會兩件事：ExecuTorch 怎麼把 PyTorch 模型轉換成 Qualcomm NPU 程式，以及推論時怎麼把工作交給 NPU。
+
+- **教學網站：** https://ngyihsin.github.io/executorch-qnn-lab/
+- **練習環境：** [開啟 Codespace](https://codespaces.new/ngyihsin/executorch-qnn-lab)。看 [START.md](START.md)。
+
+版本：ExecuTorch v1.7.0、QNN SDK 2.51.0.260929、x86 NPU 模擬器。
+
+## 限制
+
+- 所有結果都來自 x86 模擬器。我們沒有在真的 NPU 上執行過。
+- 這個專案不包含 QNN SDK。安裝程式從 Qualcomm 官網下載。使用前請看 SDK 內的 `LICENSE.pdf`。
+- 這不是 Qualcomm 或 PyTorch 的官方專案。
+
+## 修改網站
+
+1. 修改 `content/` 的內容。
+2. 執行 `python tools/build.py`。
+3. 推送 `docs/`。GitHub Pages 會更新網站。
