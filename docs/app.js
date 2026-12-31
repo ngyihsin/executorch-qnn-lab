@@ -114,11 +114,11 @@ const widgets = {
 
   runtime(root) {
     const S = [
-      [0, "登記後端", "程式啟動時，登記名為 QnnBackend 的後端。", "runtime/QnnExecuTorchBackend.cpp", 481, "['QnnBackend', ..., 'XnnpackBackend', ...]"],
-      [0, "init：拆掉檔頭", "載入方法時，直譯器對每個委派呼叫 init。後端先拆掉 ExecuTorch 檔頭。如果同一份 binary 已載入，後端直接沿用。", "runtime/QnnExecuTorchBackend.cpp", 38, "Deserializing processed data using QnnContextCustomProtocol"],
-      [1, "InitBackend", "後端載入 QNN 函式庫，建立 backend 和 device。", "runtime/QnnManager.cpp", 328, "Creating new backend bundle.\nInitialize Qnn backend parameters for Qnn executorch backend type 2"],
-      [1, "InitContext：還原 NPU 程式", "QNN 從 context binary 還原程式。這一步不重新編譯。", "runtime/QnnManager.cpp", 340, "Caching: Caching is in RESTORE MODE."],
-      [1, "AllocateTensor", "後端取得運算圖，並讀出輸入和輸出的描述。載入到此完成。", "runtime/QnnManager.cpp", 437, "Method::init    25.56 ms"],
+      [1, "登記後端", "程式啟動時，QNN 後端登記名為 QnnBackend 的後端。", "runtime/QnnExecuTorchBackend.cpp", 481, "['QnnBackend', ..., 'XnnpackBackend', ...]"],
+      [1, "init：拆掉檔頭", "載入方法時，直譯器對每個委派呼叫 init。後端先拆掉 ExecuTorch 檔頭。如果同一份 binary 已載入，後端直接沿用。", "runtime/QnnExecuTorchBackend.cpp", 38, "Deserializing processed data using QnnContextCustomProtocol"],
+      [1, "InitBackend", "後端載入 QNN 函式庫，建立 backend 和 device。", "runtime/QnnManager.cpp", 328, "Creating new backend bundle.\ncreate QNN Logger with log_level 1"],
+      [1, "InitContext：還原 NPU 程式", "QNN 從 context binary 還原程式，後端再取得運算圖。這一步不重新編譯。", "runtime/QnnManager.cpp", 340, "Initialize Qnn backend parameters for Qnn executorch backend type 2\nCaching: Caching is in RESTORE MODE."],
+      [1, "AllocateTensor", "後端讀出輸入和輸出的描述，並建立對應的張量物件。載入到此完成。", "runtime/QnnManager.cpp", 437, "Method::init    25.56 ms"],
       [0, "DelegateCall", "推論開始。直譯器讀到 DelegateCall 指令，呼叫 QNN 後端。", "//runtime/executor/method.cpp", 1759, "Method::execute"],
       [1, "綁定記憶體", "後端檢查張量數量，再用 RegisterMem 或 FillDataBuffer 綁定輸入和輸出。", "runtime/QnnExecuTorchBackend.cpp", 153, "（這一步沒有記錄）"],
       [2, "graphExecute", "QNN 執行整張子圖。手機用 Hexagon NPU，這裡用 x86 模擬器。", "runtime/QnnManager.cpp", 511, "aten_convolution_default:OpId_23\naten_relu_default:OpId_26\nDELEGATE_CALL    2.56 ms"],

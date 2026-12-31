@@ -17,4 +17,8 @@ jobs:
         run: |
           chmod -R a+rwX .
           docker run --rm -u vscode -v "$PWD:/workspaces/lab" -w /workspaces/lab lab bash -c '
-            time bash .devcontainer/setup.sh && du -sh ~/qnn-lab && time bash .devcontainer/check.sh'
+            time bash .devcontainer/setup.sh && du -sh ~/qnn-lab && time bash .devcontainer/check.sh &&
+            S=~/qnn-lab/sdk/qairt/2.51.0.260929 && cd labs &&
+            QNN_SDK_ROOT=$S LD_LIBRARY_PATH=$S/lib/x86_64-linux-clang PATH=~/qnn-lab/venv/bin:$PATH \
+              python lab_a_lowering.py SM8650 | grep "socModel = 57" &&
+            bash -ic true 2>&1 | grep "QNN lab: READY"'

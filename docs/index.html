@@ -47,8 +47,9 @@
 <ol>
 <li>按「開啟 Codespace」，登入 GitHub。</li>
 <li>按「Create codespace」。</li>
-<li>等終端機出現 <code>READY</code>。安裝程式會下載約 3 GB。</li>
-<li>開一個新的終端機，執行 <code>cd labs</code>。</li>
+<li>等安裝完成。安裝程式會下載約 3 GB。</li>
+<li>開一個新的終端機。看到 <code>QNN lab: READY</code> 才繼續。</li>
+<li>執行 <code>cd labs</code>。</li>
 <li>執行單元裡的指令，和網站上的輸出比較。</li>
 </ol>
 <blockquote>
@@ -67,7 +68,7 @@
   ▼
  每段子圖 ─── pass 第 3 段 → builder → QNN 編譯 → context binary
   ▼
- .pte ＝ CPU 運算 ＋ executorch_call_delegate（內含 context binary）
+ .pte ＝ CPU 運算 ＋ DelegateCall 指令 ＋ context binary
 
 B. 推論（裝置，C++）
  載入 .pte → init：還原 context binary，取得運算圖
@@ -313,7 +314,7 @@ aten.convolution.default | True
 </tr>
 </tbody>
 </table></div>
-<p>最後，ExecuTorch 用一個 <code>executorch_call_delegate</code> 取代整段子圖。</p>
+<p>最後，ExecuTorch 在運算圖中用一個 <code>executorch_call_delegate</code> 取代整段子圖。存成 <code>.pte</code> 後，它變成 <code>DelegateCall</code> 指令。</p>
 <h2>練習：換晶片</h2>
 <div class="run"><span aria-hidden="true">$</span><code>python lab_a_lowering.py SM8750</code><button type="button" data-copy="python lab_a_lowering.py SM8750">複製</button></div>
 
@@ -344,7 +345,7 @@ aten.convolution.default | True
 <blockquote>
 <p><strong>online prepare：</strong> 以上是離線編譯，也是預設方式。<code>online_prepare=True</code> 改成只存運算圖描述（DLC），由裝置在載入時編譯。</p>
 </blockquote>
-<p><strong>通過標準：</strong> 你能從 <code>.pte</code> 的委派資料取出 context binary，並說出它適用的晶片和輸入輸出。</p><section class="quiz"><h2>測驗</h2><div class="q" data-a="1"><p>1. 你把 SM8650 的 .pte 放到 SM8750 手機。正確做法是什麼？</p><div class="opts"><button type="button" data-i="0">直接使用</button><button type="button" data-i="1">用 SM8750 重新編譯</button><button type="button" data-i="2">只改檔名</button></div><p class="why" role="status" hidden>離線編譯的 context binary 綁定晶片。Flexible Context Binary 是例外，但也要事先指定。</p></div><div class="q" data-a="0"><p>2. .pte 裡用什麼代表整段 NPU 子圖？</p><div class="opts"><button type="button" data-i="0">executorch_call_delegate</button><button type="button" data-i="1">permute_copy</button><button type="button" data-i="2">torch.where</button></div><p class="why" role="status" hidden>它的委派資料包含 context binary。</p></div></section><label class="done"><input type="checkbox"> 我達到這個單元的標準</label><nav class="pn"><a href="#u5">← builder</a><a class="next" href="#u7">載入 →</a></nav></article><article id="u7" data-u="7"><p class="kick">單元 7</p><h1>載入</h1><p>載入時，QNN 後端還原 NPU 程式。程式只載入一次，之後可以執行很多次。</p>
+<p><strong>通過標準：</strong> 你能從 <code>.pte</code> 的委派資料取出 context binary，並說出它適用的晶片和輸入輸出。</p><section class="quiz"><h2>測驗</h2><div class="q" data-a="1"><p>1. 你把 SM8650 的 .pte 放到 SM8750 手機。正確做法是什麼？</p><div class="opts"><button type="button" data-i="0">直接使用</button><button type="button" data-i="1">用 SM8750 重新編譯</button><button type="button" data-i="2">只改檔名</button></div><p class="why" role="status" hidden>離線編譯的 context binary 綁定晶片。Flexible Context Binary 是例外，但也要事先指定。</p></div><div class="q" data-a="0"><p>2. 轉換後的運算圖用什麼節點代表整段 NPU 子圖？</p><div class="opts"><button type="button" data-i="0">executorch_call_delegate</button><button type="button" data-i="1">permute_copy</button><button type="button" data-i="2">torch.where</button></div><p class="why" role="status" hidden>它的委派資料包含 context binary。存成 .pte 後，它變成 DelegateCall 指令。</p></div></section><label class="done"><input type="checkbox"> 我達到這個單元的標準</label><nav class="pn"><a href="#u5">← builder</a><a class="next" href="#u7">載入 →</a></nav></article><article id="u7" data-u="7"><p class="kick">單元 7</p><h1>載入</h1><p>載入時，QNN 後端還原 NPU 程式。程式只載入一次，之後可以執行很多次。</p>
 <h2>看完整的推論過程</h2>
 <p>按「下一步」，對照每一步的位置和真實記錄。</p>
 <div class="widget" data-widget="runtime"></div>

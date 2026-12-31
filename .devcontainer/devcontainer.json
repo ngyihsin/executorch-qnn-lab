@@ -2,6 +2,11 @@
   "name": "ExecuTorch QNN lab",
   "build": { "dockerfile": "Dockerfile" },
   "hostRequirements": { "cpus": 2, "memory": "8gb", "storage": "32gb" },
+  "remoteEnv": {
+    "QNN_SDK_ROOT": "/home/vscode/qnn-lab/sdk/qairt/2.51.0.260929",
+    "LD_LIBRARY_PATH": "/home/vscode/qnn-lab/sdk/qairt/2.51.0.260929/lib/x86_64-linux-clang",
+    "PATH": "/home/vscode/qnn-lab/venv/bin:${containerEnv:PATH}"
+  },
   "onCreateCommand": "bash .devcontainer/setup.sh",
   "customizations": {
     "vscode": {

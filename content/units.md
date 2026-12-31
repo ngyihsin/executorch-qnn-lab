@@ -15,9 +15,10 @@
 
 1. 按「開啟 Codespace」，登入 GitHub。
 2. 按「Create codespace」。
-3. 等終端機出現 `READY`。安裝程式會下載約 3 GB。
-4. 開一個新的終端機，執行 `cd labs`。
-5. 執行單元裡的指令，和網站上的輸出比較。
+3. 等安裝完成。安裝程式會下載約 3 GB。
+4. 開一個新的終端機。看到 `QNN lab: READY` 才繼續。
+5. 執行 `cd labs`。
+6. 執行單元裡的指令，和網站上的輸出比較。
 
 > **費用：** GitHub 個人帳號每月有免費額度。用完後請到 [github.com/codespaces](https://github.com/codespaces) 停止或刪除 Codespace。
 
@@ -36,7 +37,7 @@ A. 轉換（電腦，事先編譯）
   ▼
  每段子圖 ─── pass 第 3 段 → builder → QNN 編譯 → context binary
   ▼
- .pte ＝ CPU 運算 ＋ executorch_call_delegate（內含 context binary）
+ .pte ＝ CPU 運算 ＋ DelegateCall 指令 ＋ context binary
 
 B. 推論（裝置，C++）
  載入 .pte → init：還原 context binary，取得運算圖
@@ -259,7 +260,7 @@ ExecuTorch 把每段子圖交給 QNN 編譯，再把結果放進 `.pte`。
 | 4. 取出 context binary | {{src runtime/backends/QnnContextCommon.cpp:176}} |
 | 5. 加上 ExecuTorch 檔頭：magic number、signature、大小 | {{src runtime/backends/QnnCustomProtocol.h:47}} |
 
-最後，ExecuTorch 用一個 `executorch_call_delegate` 取代整段子圖。
+最後，ExecuTorch 在運算圖中用一個 `executorch_call_delegate` 取代整段子圖。存成 `.pte` 後，它變成 `DelegateCall` 指令。
 
 ## 練習：換晶片
 

@@ -11,7 +11,7 @@ mkdir -p "$LAB_HOME"
 
 install_python() {
   [ -x "$LAB_HOME/venv/bin/pip" ] || python3 -m venv "$LAB_HOME/venv"
-  "$LAB_HOME/venv/bin/pip" install -q --no-cache-dir torch==2.16.0 torchvision \
+  "$LAB_HOME/venv/bin/pip" install -q --no-cache-dir torch==2.16.0 torchvision==0.29.2 \
     --index-url https://download.pytorch.org/whl/cpu
   "$LAB_HOME/venv/bin/pip" install -q --no-cache-dir executorch==1.7.0 torchao==0.18.0 pydot
   echo "Python packages: ready"
@@ -22,7 +22,7 @@ install_sdk() {
   local zip="$LAB_HOME/qnn.zip"
   echo "QNN SDK: downloading 3 GB from Qualcomm"
   curl -fsSL --retry 5 --retry-all-errors -C - -o "$zip" "$URL"
-  echo "$SHA  $zip" | sha256sum -c -
+  echo "$SHA  $zip" | sha256sum -c - || { rm "$zip"; echo "Bad download, removed"; return 1; }
   # Keep only the x86 Linux files. This needs about 0.6 GB, not 7 GB.
   unzip -q -o "$zip" "qairt/$QNN/lib/x86_64-linux-clang/*" "qairt/$QNN/bin/x86_64-linux-clang/*" \
     "qairt/$QNN/LICENSE.pdf" "qairt/$QNN/*NOTICE*" "qairt/$QNN/sdk.yaml" -d "$LAB_HOME/sdk"
@@ -31,11 +31,14 @@ install_sdk() {
   echo "QNN SDK: ready"
 }
 
+rm -f "$LAB_HOME/.ready"
+line=". $PWD/env.sh"
+grep -qxF "$line" "$HOME/.bashrc" 2>/dev/null || echo "$line" >> "$HOME/.bashrc"
+
 install_python & py=$!
 install_sdk & sdk=$!
 fail=0; wait $py || fail=1; wait $sdk || fail=1
 [ $fail = 0 ] || { echo "SETUP FAILED. Run: bash .devcontainer/setup.sh"; exit 1; }
 
-line=". $PWD/env.sh"
-grep -qxF "$line" "$HOME/.bashrc" 2>/dev/null || [ "${NO_BASHRC:-}" ] || echo "$line" >> "$HOME/.bashrc"
+touch "$LAB_HOME/.ready"
 echo "READY. Open a new terminal, then: cd labs && python lab_a_lowering.py SM8650"

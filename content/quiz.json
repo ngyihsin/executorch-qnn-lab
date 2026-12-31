@@ -4,7 +4,7 @@
 "3":[["哪一段真正插入 permute_copy？",["第 1 段","第 2 段","第 3 段"],2,"第 2 段只記下軸順序。第 3 段才插入節點。"],["為什麼 AnnotateQuantAttrs 要在 FoldQDQ 之前？",["FoldQDQ 移除節點後，就讀不到量化參數","這樣編譯較快","QNN 要求按字母排序"],0,"參數必須先記到 metadata，才能移除量化節點。"]],
 "4":[["模型是 linear → erf → linear → erf → linear。有幾段 NPU 子圖？",["1","3","2"],1,"兩個 erf 都留在 CPU，把三個 linear 隔成三段。"],["手機執行時 NPU 太忙，ExecuTorch 會改用 CPU 嗎？",["會，自動切換","不會，分配在編譯時就決定了"],1,"`.pte` 已經寫死每一段由誰執行。"]],
 "5":[["define_node 為什麼執行 2 次？",["輸入和輸出各一次","第一次失敗後重試","分配器詢問一次，編譯一次"],2,"所以 define_node 不應該有副作用。"],["移除 relu 的 builder 後，會發生什麼？",["relu 留在 CPU，圖變成 2 段","匯出失敗","輸出變成 0"],0,"程式仍然正確，只是多跨一次交界。"]],
-"6":[["你把 SM8650 的 .pte 放到 SM8750 手機。正確做法是什麼？",["直接使用","用 SM8750 重新編譯","只改檔名"],1,"離線編譯的 context binary 綁定晶片。Flexible Context Binary 是例外，但也要事先指定。"],[".pte 裡用什麼代表整段 NPU 子圖？",["executorch_call_delegate","permute_copy","torch.where"],0,"它的委派資料包含 context binary。"]],
+"6":[["你把 SM8650 的 .pte 放到 SM8750 手機。正確做法是什麼？",["直接使用","用 SM8750 重新編譯","只改檔名"],1,"離線編譯的 context binary 綁定晶片。Flexible Context Binary 是例外，但也要事先指定。"],["轉換後的運算圖用什麼節點代表整段 NPU 子圖？",["executorch_call_delegate","permute_copy","torch.where"],0,"它的委派資料包含 context binary。存成 .pte 後，它變成 DelegateCall 指令。"]],
 "7":[["記錄中的 RESTORE MODE 表示什麼？",["後端正在編譯模型","後端還原編譯好的程式","載入失敗後重試"],1,"編譯時是 SAVE MODE，載入時是 RESTORE MODE。"],["App 應該多久載入一次模型？",["每次推論都載入","啟動時載入一次，然後重複執行"],1,"這次測試中，載入約 26 ms，執行約 3 ms。"]],
 "8":[["你開啟 shared_buffer，但用一般記憶體放輸入。會發生什麼？",["程式當機","NPU 直接讀取它","後端改用 FillDataBuffer"],2,"共享記憶體需要編譯選項和專用記憶體兩項都有。"],["第一次輸出正確，第二次錯誤。先檢查什麼？",["每次執行前有沒有重新放入輸入","晶片型號","builder 數量"],0,"ExecuTorch 重複使用記憶體，輸入可能被覆寫。"]],
 "9":[["ADSP_LIBRARY_PATH 給誰用？",["CPU，用來找 Stub","NPU，用來找 Skel","Python，用來找 torch"],1,"CPU 用 LD_LIBRARY_PATH 找 Stub。"],["x86 模擬器能測出 Skel 版本錯誤嗎？",["不能，模擬器沒有 Skel","能"],0,"這一段只能在手機上測。"]],
