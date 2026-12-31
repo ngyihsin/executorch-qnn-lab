@@ -2,7 +2,7 @@ name: labs
 on:
   workflow_dispatch:
   push:
-    paths: [".devcontainer/**", "labs/**", ".github/workflows/labs.yml"]
+    paths: [".devcontainer/**", "server/**", "content/**", "docs/**", "tools/**", "labs/**", ".github/workflows/labs.yml"]
 permissions:
   contents: read
 jobs:
@@ -11,6 +11,8 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+      - name: Check that docs/ matches content/ and labs/
+        run: pip install -q markdown && python tools/build.py && git diff --exit-code docs
       - name: Build the Codespace image
         run: docker build -t lab .devcontainer
       - name: Install and run every lab as the Codespace user
@@ -21,4 +23,5 @@ jobs:
             S=~/qnn-lab/sdk/qairt/2.51.0.260929 && cd labs &&
             QNN_SDK_ROOT=$S LD_LIBRARY_PATH=$S/lib/x86_64-linux-clang PATH=~/qnn-lab/venv/bin:$PATH \
               python lab_a_lowering.py SM8650 | grep "socModel = 57" &&
+            { ../server/serve.sh > /tmp/s.log 2>&1 & sleep 3; python3 ../server/test_serve.py; } &&
             bash -ic true 2>&1 | grep "QNN lab: READY"'

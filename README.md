@@ -7,6 +7,12 @@
 
 版本：ExecuTorch v1.7.0、QNN SDK 2.51.0.260929、x86 NPU 模擬器。
 
+## 在網頁上執行程式
+
+GitHub Pages 不能執行程式。`server/serve.sh` 提供同一個網站，加上「執行」按鈕。Codespace 會自動啟動它。
+
+它會執行網頁送來的任何程式，所以只接受本機連線，並檢查權杖。**不要把 8000 埠設成 Public。**
+
 ## 限制
 
 - 所有結果都來自 x86 模擬器。我們沒有在真的 NPU 上執行過。
@@ -15,6 +21,6 @@
 
 ## 修改網站
 
-1. 修改 `content/` 的內容。
+1. 修改 `content/` 或 `labs/` 的內容。
 2. 執行 `python tools/build.py`。
 3. 推送 `docs/`。GitHub Pages 會更新網站。

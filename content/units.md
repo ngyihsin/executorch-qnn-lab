@@ -10,15 +10,17 @@
 
 | 你想做什麼 | 在哪裡做 |
 |---|---|
-| 閱讀、操作互動圖、看真實輸出、做測驗 | 這個網站，不用安裝 |
-| 真的執行練習、修改程式 | Codespace：GitHub 提供的雲端 Linux，用瀏覽器操作 |
+| 閱讀、看原始碼、操作互動圖、看真實輸出、做測驗 | 這個網站，不用安裝 |
+| 修改程式，再按「執行」 | 從 Codespace 打開的同一個網站。Codespace 是 GitHub 提供的雲端 Linux |
 
 1. 按「開啟 Codespace」，登入 GitHub。
 2. 按「Create codespace」。
 3. 等安裝完成。安裝程式會下載約 3 GB。
-4. 開一個新的終端機。看到 `QNN lab: READY` 才繼續。
-5. 執行 `cd labs`。
-6. 執行單元裡的指令，和網站上的輸出比較。
+4. Codespace 會打開這個網站。如果沒有，請到 PORTS 分頁，按 8000 旁邊的地球圖示。
+5. 確認網站上方顯示「● 可以執行」。
+6. 在單元裡修改原始碼，按「▶ 執行」。
+
+你也可以在 Codespace 的終端機執行。先看到 `QNN lab: READY`，再執行 `cd labs`。
 
 > **費用：** GitHub 個人帳號每月有免費額度。用完後請到 [github.com/codespaces](https://github.com/codespaces) 停止或刪除 Codespace。
 
@@ -241,9 +243,9 @@ class MyRelu(NodeVisitor):
 
 ## 作業
 
-1. 在 Codespace 打開 `labs/lab_c_builder.py`。
-2. 刪掉 `define_node` 的內容。
-3. 不看答案重寫一次。
+1. 在上方的編輯器刪掉 `define_node` 的內容。
+2. 不看答案重寫一次。
+3. 用參數 `mine` 執行。
 
 **通過標準：** 圖恢復成 1 段，輸出和 PyTorch 的差距小於 0.001。
 

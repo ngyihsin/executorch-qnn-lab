@@ -7,6 +7,8 @@
 <meta name="color-scheme" content="light dark">
 <title>ExecuTorch × Qualcomm NPU 實作課</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='3' fill='%23b4480f'/><path d='M4 8h8M8 4v8' stroke='white' stroke-width='2'/></svg>">
+<meta name="lab-token" content="">
+<link rel="stylesheet" href="vendor/codemirror.css">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -14,6 +16,7 @@
   <button id="menu" type="button" aria-expanded="false" aria-controls="side">單元</button>
   <a class="brand" href="#u0">ExecuTorch × QNN</a>
   <span id="prog" aria-live="polite"></span>
+  <span id="live" hidden>● 可以執行</span>
   <a class="cta" href="https://codespaces.new/ngyihsin/executorch-qnn-lab" target="_blank" rel="noopener">開啟 Codespace</a>
 </header>
 <div id="wrap">
@@ -35,12 +38,12 @@
 </thead>
 <tbody>
 <tr>
-<td>閱讀、操作互動圖、看真實輸出、做測驗</td>
+<td>閱讀、看原始碼、操作互動圖、看真實輸出、做測驗</td>
 <td>這個網站，不用安裝</td>
 </tr>
 <tr>
-<td>真的執行練習、修改程式</td>
-<td>Codespace：GitHub 提供的雲端 Linux，用瀏覽器操作</td>
+<td>修改程式，再按「執行」</td>
+<td>從 Codespace 打開的同一個網站。Codespace 是 GitHub 提供的雲端 Linux</td>
 </tr>
 </tbody>
 </table></div>
@@ -48,10 +51,11 @@
 <li>按「開啟 Codespace」，登入 GitHub。</li>
 <li>按「Create codespace」。</li>
 <li>等安裝完成。安裝程式會下載約 3 GB。</li>
-<li>開一個新的終端機。看到 <code>QNN lab: READY</code> 才繼續。</li>
-<li>執行 <code>cd labs</code>。</li>
-<li>執行單元裡的指令，和網站上的輸出比較。</li>
+<li>Codespace 會打開這個網站。如果沒有，請到 PORTS 分頁，按 8000 旁邊的地球圖示。</li>
+<li>確認網站上方顯示「● 可以執行」。</li>
+<li>在單元裡修改原始碼，按「▶ 執行」。</li>
 </ol>
+<p>你也可以在 Codespace 的終端機執行。先看到 <code>QNN lab: READY</code>，再執行 <code>cd labs</code>。</p>
 <blockquote>
 <p><strong>費用：</strong> GitHub 個人帳號每月有免費額度。用完後請到 <a href="https://github.com/codespaces">github.com/codespaces</a> 停止或刪除 Codespace。</p>
 </blockquote>
@@ -134,14 +138,67 @@ B. 推論（裝置，C++）
 </tbody>
 </table></div><nav class="pn"><span></span><a class="next" href="#u1">匯出和委派的基礎 →</a></nav></article><article id="u1" data-u="1"><p class="kick">單元 1</p><h1>匯出和委派的基礎</h1><p><code>torch.export</code> 把 PyTorch 模型變成固定的運算圖。後端接著挑出自己能執行的部分。這個「交出去」的動作叫委派。</p>
 <h2>練習 1：匯出模型</h2>
-<div class="run"><span aria-hidden="true">$</span><code>python lab1_export.py</code><button type="button" data-copy="python lab1_export.py">複製</button></div>
+<div class="lab" data-files="lab1_export.py"><div class="run"><span aria-hidden="true">$</span><input aria-label="指令" spellcheck="false" autocomplete="off" value="python lab1_export.py"><button type="button" class="go">▶ 執行</button><button type="button" class="stop" hidden>■ 停止</button><button type="button" class="copy">複製</button></div><details class="code" open><summary>原始碼（可以修改）</summary><pre>&quot;&quot;&quot;Lab 1: export a model; then see why a data-dependent branch fails.&quot;&quot;&quot;
+import torch
+
+
+class Small(torch.nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.fc = torch.nn.Linear(4, 2)
+
+    def forward(self, x):
+        return torch.relu(self.fc(x))
+
+
+class Branch(torch.nn.Module):
+    def forward(self, x):
+        if x.sum() &gt; 0:
+            return x + 1
+        return x - 1
+
+
+class BranchFixed(torch.nn.Module):
+    def forward(self, x):
+        return torch.where(x.sum() &gt; 0, x + 1, x - 1)
+
+
+if __name__ == &quot;__main__&quot;:
+    x = (torch.randn(1, 4),)
+    print(torch.export.export(Small().eval(), x))
+    try:
+        torch.export.export(Branch(), x)
+        print(&quot;Branch: exported&quot;)
+    except Exception as e:
+        print(&quot;Branch: export failed:&quot;, type(e).__name__, str(e).splitlines()[0])
+    torch.export.export(BranchFixed(), x)
+    print(&quot;BranchFixed: exported&quot;)
+</pre></details></div>
 
 <details class="rec"><summary>看真實輸出（40 行）</summary><pre tabindex="0"><span class="log">W1231 08:26:12.965000 93067 torch/fx/experimental/symbolic_shapes.py:9468] [1/0] Unable to find user code corresponding to {u0}</span><span class="res"> </span><span class="res">def forward(self, arg0_1: &quot;f32[1, 4]&quot;):</span><span class="res">    # File: ~/labs/lab1_export.py:16 in forward, code: if x.sum() &gt; 0:</span><span class="res">    sum_1: &quot;f32[]&quot; = torch.ops.aten.sum.default(arg0_1);  arg0_1 = None</span><span class="res">    gt: &quot;b8[]&quot; = torch.ops.aten.gt.Scalar(sum_1, 0);  sum_1 = None</span><span class="res">    ne: &quot;b8[]&quot; = torch.ops.aten.ne.Scalar(gt, 0);  gt = None</span><span class="res">    item: &quot;Sym(Eq(u0, 1))&quot; = torch.ops.aten.item.default(ne);  ne = item = None</span><span class="res">    </span><span class="res"> </span><span class="res">def forward(self, arg0_1: &quot;f32[1, 4]&quot;):</span><span class="res">    # File: ~/labs/lab1_export.py:16 in forward, code: if x.sum() &gt; 0:</span><span class="res">    sum_1: &quot;f32[]&quot; = torch.ops.aten.sum.default(arg0_1);  arg0_1 = None</span><span class="res">    gt: &quot;b8[]&quot; = torch.ops.aten.gt.Scalar(sum_1, 0);  sum_1 = None</span><span class="res">    ne: &quot;b8[]&quot; = torch.ops.aten.ne.Scalar(gt, 0);  gt = None</span><span class="res">    item: &quot;Sym(Eq(u0, 1))&quot; = torch.ops.aten.item.default(ne);  ne = item = None</span><span class="res">    </span><span class="res">ExportedProgram:</span><span class="res">    class GraphModule(torch.nn.Module):</span><span class="res">        def forward(self, p_fc_weight: &quot;f32[2, 4]&quot;, p_fc_bias: &quot;f32[2]&quot;, x: &quot;f32[1, 4]&quot;):</span><span class="res">            # File: ~/qnn-lab/venv/lib/python3.12/site-packages/torch/nn/modules/linear.py:134 in forward, code: return F.linear(input, self.weight, self.bias)</span><span class="res">            linear: &quot;f32[1, 2]&quot; = torch.ops.aten.linear.default(x, p_fc_weight, p_fc_bias);  x = p_fc_weight = p_fc_bias = None</span><span class="res">    </span><span class="res">            # File: ~/labs/lab1_export.py:11 in forward, code: return torch.relu(self.fc(x))</span><span class="res">            relu: &quot;f32[1, 2]&quot; = torch.ops.aten.relu.default(linear);  linear = None</span><span class="res">            return (relu,)</span><span class="res">    </span><span class="res">Graph signature:</span><span class="res">    # inputs</span><span class="res">    p_fc_weight: PARAMETER target=&#x27;fc.weight&#x27;</span><span class="res">    p_fc_bias: PARAMETER target=&#x27;fc.bias&#x27;</span><span class="res">    x: USER_INPUT</span><span class="res">    </span><span class="res">    # outputs</span><span class="res">    relu: USER_OUTPUT</span><span class="res">    </span><span class="res">Range constraints: {}</span><span class="res"> </span><span class="res">Branch: export failed: GuardOnDataDependentSymNode Could not guard on data-dependent expression Eq(u0, 1) (unhinted: Eq(u0, 1)).</span><span class="res">BranchFixed: exported</span></pre></details>
 
 <p><code>Branch</code> 匯出失敗，因為它的 <code>if</code> 取決於輸入值。運算圖只能記下一條路。<code>BranchFixed</code> 改用 <code>torch.where</code>，兩條路都留在圖裡，所以成功。</p>
 <h2>練習 2：比較兩種 CPU 執行方式</h2>
 <p>XNNPACK 是 CPU 加速後端。它和 QNN 使用同一套委派機制，所以適合先練習。</p>
-<div class="run"><span aria-hidden="true">$</span><code>python lab2_cpu.py</code><button type="button" data-copy="python lab2_cpu.py">複製</button></div>
+<div class="lab" data-files="lab2_cpu.py lab1_export.py"><div class="run"><span aria-hidden="true">$</span><input aria-label="指令" spellcheck="false" autocomplete="off" value="python lab2_cpu.py"><button type="button" class="go">▶ 執行</button><button type="button" class="stop" hidden>■ 停止</button><button type="button" class="copy">複製</button></div><details class="code" open><summary>原始碼（可以修改）</summary><pre>&quot;&quot;&quot;Lab 2: make a .pte and run it on the CPU, without and with XNNPACK.&quot;&quot;&quot;
+import torch
+from executorch.backends.xnnpack.partition.xnnpack_partitioner import XnnpackPartitioner
+from executorch.devtools.backend_debug import get_delegation_info
+from executorch.exir import to_edge_transform_and_lower
+from executorch.runtime import Runtime
+from lab1_export import Small
+
+torch.manual_seed(0)
+model, x = Small().eval(), torch.randn(1, 4)
+for name, parts in ((&quot;portable&quot;, []), (&quot;xnnpack&quot;, [XnnpackPartitioner()])):
+    edge = to_edge_transform_and_lower(torch.export.export(model, (x,)), partitioner=parts)
+    print(f&quot;== {name}\n&quot; + get_delegation_info(edge.exported_program().graph_module).get_summary())
+    path = f&quot;small_{name}.pte&quot;
+    with open(path, &quot;wb&quot;) as f:
+        f.write(edge.to_executorch().buffer)
+    out = Runtime.get().load_program(path).load_method(&quot;forward&quot;).execute([x])[0]
+    print(&quot;max diff from PyTorch:&quot;, (out - model(x)).abs().max().item())
+</pre></details></div>
 
 <details class="rec"><summary>看真實輸出（12 行）</summary><pre tabindex="0"><span class="res">== portable</span><span class="res">Total delegated subgraphs: 0</span><span class="res">Number of delegated nodes: 0</span><span class="res">Number of non-delegated nodes: 3</span><span class="res"> </span><span class="res">max diff from PyTorch: 0.0</span><span class="res">== xnnpack</span><span class="res">Total delegated subgraphs: 1</span><span class="res">Number of delegated nodes: 2</span><span class="res">Number of non-delegated nodes: 1</span><span class="res"> </span><span class="res">max diff from PyTorch: 0.0</span></pre></details>
 
@@ -157,7 +214,86 @@ B. 推論（裝置，C++）
 <div class="widget" data-widget="lower"></div>
 
 <h2>練習</h2>
-<div class="run"><span aria-hidden="true">$</span><code>python lab_a_lowering.py SM8650</code><button type="button" data-copy="python lab_a_lowering.py SM8650">複製</button></div>
+<div class="lab" data-files="lab_a_lowering.py"><div class="run"><span aria-hidden="true">$</span><input aria-label="指令" spellcheck="false" autocomplete="off" value="python lab_a_lowering.py SM8650"><button type="button" class="go">▶ 執行</button><button type="button" class="stop" hidden>■ 停止</button><button type="button" class="copy">複製</button></div><details class="code" open><summary>原始碼（可以修改）</summary><pre>&quot;&quot;&quot;Lab A: watch one model pass through every AOT stage and open the NPU binary.
+
+Usage: python lab_a_lowering.py [SM8650]
+&quot;&quot;&quot;
+import json
+import logging
+import os
+import pathlib
+import subprocess
+import sys
+
+import torch
+from executorch.backends.qualcomm.python import PyQnnManagerAdaptor as PyQnn
+from executorch.backends.qualcomm.utils.utils import (
+    generate_htp_compiler_spec,
+    generate_qnn_executorch_compiler_spec,
+    get_soc_to_chipset_map,
+    to_edge_transform_and_lower_to_qnn,
+)
+
+
+class Net(torch.nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.conv = torch.nn.Conv2d(3, 8, 3, padding=1)
+
+    def forward(self, x):
+        return torch.erf(torch.relu(self.conv(x)))  # erf stays on the CPU
+
+
+def ops(graph):
+    return [getattr(n.target, &quot;__name__&quot;, str(n.target)) for n in graph.nodes if n.op == &quot;call_function&quot;]
+
+
+soc = sys.argv[1] if len(sys.argv) &gt; 1 else &quot;SM8650&quot;
+out = pathlib.Path(&quot;lab_a_out&quot;)
+out.mkdir(exist_ok=True)
+torch.manual_seed(0)
+model, x = Net().eval(), torch.randn(1, 3, 16, 16)
+
+ep = torch.export.export(model, (x,), strict=True)
+print(&quot;1. ATen graph      :&quot;, ops(ep.graph))
+
+# The partitioner and preprocess report every decision at INFO level.
+logging.getLogger().setLevel(logging.INFO)
+spec = generate_qnn_executorch_compiler_spec(
+    soc_model=get_soc_to_chipset_map()[soc],
+    backend_options=generate_htp_compiler_spec(use_fp16=True),
+)
+edge = to_edge_transform_and_lower_to_qnn(ep, None, spec)
+logging.getLogger().setLevel(logging.WARNING)
+
+gm = edge.exported_program().graph_module
+print(&quot;2. After lowering  :&quot;, ops(gm.graph))
+for name, sub in gm.named_children():
+    if not hasattr(sub, &quot;processed_bytes&quot;):
+        continue
+    print(f&quot;3. {name}: backend={sub.backend_id}, blob={len(sub.processed_bytes)} bytes&quot;)
+    print(&quot;   ops inside      :&quot;, ops(sub.original_module.graph))
+    # The blob is an ExecuTorch header followed by the QNN context binary.
+    ctx = out / f&quot;{name}_{soc}.bin&quot;
+    ctx.write_bytes(bytes(PyQnn.StripProtocol(sub.processed_bytes)))
+    info = ctx.with_suffix(&quot;.json&quot;)
+    tool = pathlib.Path(os.environ[&quot;QNN_SDK_ROOT&quot;]) / &quot;bin/x86_64-linux-clang/qnn-context-binary-utility&quot;
+    subprocess.run([str(tool), &quot;--context_binary&quot;, str(ctx), &quot;--json_file&quot;, str(info)],
+                   check=True, capture_output=True)
+    top = json.loads(info.read_text())[&quot;info&quot;]
+    print(&quot;4. Context binary  : socModel =&quot;, top.get(&quot;socModel&quot;), &quot;| buildId =&quot;, top.get(&quot;buildId&quot;))
+    for g in top[&quot;graphs&quot;]:
+        g = g[&quot;info&quot;]
+        print(&quot;   graph&quot;, g[&quot;graphName&quot;])
+        for kind in (&quot;graphInputs&quot;, &quot;graphOutputs&quot;):
+            for t in g[kind]:
+                t = t[&quot;info&quot;]
+                print(f&quot;   {kind[5:-1]:6} {t[&#x27;name&#x27;]} {t[&#x27;dimensions&#x27;]} {t[&#x27;dataType&#x27;]}&quot;)
+
+pte = out / f&quot;net_{soc}.pte&quot;
+pte.write_bytes(edge.to_executorch().buffer)
+print(&quot;5. Saved&quot;, pte)
+</pre></details></div>
 
 <details class="rec"><summary>看真實輸出（27 行）</summary><pre tabindex="0"><span class="log">[INFO] [Qnn ExecuTorch]: Creating new backend bundle.</span><span class="log">[INFO] [Qnn ExecuTorch]: create QNN Logger with log_level 1</span><span class="log">[INFO qnn_partitioner.py:238] [QnnPartitioner] aten.erf.default | No node visitor, unsupported</span><span class="log">[INFO qnn_partitioner.py:262] [QnnPartitioner] aten.relu.default | True</span><span class="log">[INFO qnn_partitioner.py:262] [QnnPartitioner] aten.convolution.default | True</span><span class="log">[INFO qnn_partitioner.py:480] Qnn partitioner will delegate torch mutable buffer with the same I/O address during the runtime, so if your model contains mutable buffer, then you can get the better performance with skip_mutable_buffer=False. Buffers that are not floating point stay on CPU. If you encounter accuracy issue during the runtime, then please set `skip_mutable_buffer=True` and try again.</span><span class="log">[INFO qnn_preprocess.py:116] Visiting: aten_permute_copy_default, aten.permute_copy.default</span><span class="log">[INFO qnn_preprocess.py:116] Visiting: aten_convolution_default, aten.convolution.default</span><span class="log">[INFO qnn_preprocess.py:116] Visiting: aten_relu_default, aten.relu.default</span><span class="log">[INFO qnn_preprocess.py:116] Visiting: aten_permute_copy_default_1, aten.permute_copy.default</span><span class="log">[INFO] [Qnn ExecuTorch]: Initialize Qnn backend parameters for Qnn executorch backend type 2</span><span class="log">[INFO] [Qnn ExecuTorch]: Caching: Caching is in SAVE MODE.</span><span class="log">[INFO] [Qnn ExecuTorch]: Running level=3 optimization.</span><span class="log">[ERROR] [Qnn ExecuTorch]:  &lt;E&gt; unexpected GraphHtpSettings option 66</span><span class="res"> </span><span class="log">[INFO] [Qnn ExecuTorch]: Destroy Qnn context</span><span class="log">[INFO] [Qnn ExecuTorch]: Destroy Qnn device</span><span class="log">[INFO] [Qnn ExecuTorch]: Destroy Qnn backend</span><span class="res">1. ATen graph      : [&#x27;conv2d.default&#x27;, &#x27;relu.default&#x27;, &#x27;erf.default&#x27;]</span><span class="res">2. After lowering  : [&#x27;executorch_call_delegate&#x27;, &#x27;getitem&#x27;, &#x27;aten.erf.default&#x27;]</span><span class="res">3. lowered_module_0: backend=QnnBackend, blob=53504 bytes</span><span class="res">   ops inside      : [&#x27;aten.convolution.default&#x27;, &#x27;aten.relu.default&#x27;]</span><span class="res">4. Context binary  : socModel = 57 | buildId = v2.51.0.260929181845</span><span class="res">   graph forward</span><span class="res">   Input  input_0_x@0 [1, 3, 16, 16] QNN_DATATYPE_FLOAT_32</span><span class="res">   Output output_aten_permute_copy_default_1@0 [1, 8, 16, 16] QNN_DATATYPE_FLOAT_32</span><span class="res">5. Saved lab_a_out/net_SM8650.pte</span></pre></details>
 
@@ -265,12 +401,110 @@ aten.convolution.default | True
         return op
 </code></pre>
 <h2>練習：移除 builder，再寫回來</h2>
-<div class="run"><span aria-hidden="true">$</span><code>python lab_c_builder.py removed</code><button type="button" data-copy="python lab_c_builder.py removed">複製</button></div>
+<div class="lab" data-files="lab_c_builder.py npu_utils.py"><div class="run"><span aria-hidden="true">$</span><input aria-label="指令" spellcheck="false" autocomplete="off" value="python lab_c_builder.py removed"><button type="button" class="go">▶ 執行</button><button type="button" class="stop" hidden>■ 停止</button><button type="button" class="copy">複製</button></div><details class="code" open><summary>原始碼（可以修改）</summary><pre>&quot;&quot;&quot;Lab C: remove the relu op builder, watch relu fall back, then write your own.
+
+Usage: python lab_c_builder.py removed | mine | original
+No ExecuTorch source file changes: the lab edits the builder registry in memory.
+&quot;&quot;&quot;
+import sys
+
+import executorch.backends.qualcomm.python.PyQnnManagerAdaptor as PyQnn
+import torch
+from executorch.backends.qualcomm.builders import node_visitor_manager as registry
+from executorch.backends.qualcomm.builders.node_visitor import NodeVisitor
+from executorch.backends.qualcomm.builders.qnn_constants import (
+    QNN_OP_PACKAGE_NAME_QTI_AISW,
+    OpRelu,
+)
+from npu_utils import lower, run_emulator
+
+mode = sys.argv[1] if len(sys.argv) &gt; 1 else &quot;removed&quot;
+if mode != &quot;original&quot;:
+    del registry._node_visitor_dict[&quot;aten.relu.default&quot;]
+
+if mode == &quot;mine&quot;:
+
+    @registry.register_node_visitor
+    class MyRelu(NodeVisitor):
+        target = [&quot;aten.relu.default&quot;]
+
+        def define_node(self, node, nodes_to_wrappers):
+            print(&quot;MyRelu.define_node called for&quot;, node)
+            native = PyQnn.Qnn_TensorType_t.QNN_TENSOR_TYPE_NATIVE
+            # 1. Describe the input and output tensors to QNN.
+            src = self.get_node(node.args[0])
+            inp = self.define_tensor(src, node, self.get_tensor(src, node), native, nodes_to_wrappers)
+            out = self.define_tensor(node, node, self.get_tensor(node, node), native, nodes_to_wrappers)
+            # 2. Create the QNN op and connect the tensors.
+            op = PyQnn.PyQnnOpWrapper(node.name, QNN_OP_PACKAGE_NAME_QTI_AISW, OpRelu.op_name)
+            op.AddInputTensors([inp])
+            op.AddOutputTensors([out])
+            return op
+
+
+torch.manual_seed(0)
+model = torch.nn.Sequential(torch.nn.Linear(8, 8), torch.nn.ReLU(), torch.nn.Linear(8, 8)).eval()
+x = torch.randn(1, 8)
+pte, info = lower(model, x, fp16=True)
+print(info.get_summary())
+got = run_emulator(pte, x)
+with torch.no_grad():
+    print(&quot;max diff from PyTorch:&quot;, (got - model(x)).abs().max().item())
+</pre></details></div>
 
 <details class="rec"><summary>看真實輸出（44 行）</summary><pre tabindex="0"><span class="log">[INFO] [Qnn ExecuTorch]: Creating new backend bundle.</span><span class="log">[INFO] [Qnn ExecuTorch]: create QNN Logger with log_level 1</span><span class="log">[INFO qnn_partitioner.py:262] [QnnPartitioner] aten.linear.default | True</span><span class="log">[INFO qnn_partitioner.py:238] [QnnPartitioner] aten.relu.default | No node visitor, unsupported</span><span class="log">[INFO qnn_partitioner.py:262] [QnnPartitioner] aten.linear.default | True</span><span class="log">[INFO qnn_partitioner.py:480] Qnn partitioner will delegate torch mutable buffer with the same I/O address during the runtime, so if your model contains mutable buffer, then you can get the better performance with skip_mutable_buffer=False. Buffers that are not floating point stay on CPU. If you encounter accuracy issue during the runtime, then please set `skip_mutable_buffer=True` and try again.</span><span class="log">[INFO qnn_preprocess.py:116] Visiting: aten_linear_default, aten.linear.default</span><span class="log">[INFO] [Qnn ExecuTorch]: Initialize Qnn backend parameters for Qnn executorch backend type 2</span><span class="log">[INFO] [Qnn ExecuTorch]: Caching: Caching is in SAVE MODE.</span><span class="log">[INFO] [Qnn ExecuTorch]: Running level=3 optimization.</span><span class="log">[ERROR] [Qnn ExecuTorch]:  &lt;E&gt; unexpected GraphHtpSettings option 66</span><span class="res"> </span><span class="log">[INFO] [Qnn ExecuTorch]: Destroy Qnn context</span><span class="log">[INFO qnn_preprocess.py:116] Visiting: aten_linear_default_1, aten.linear.default</span><span class="log">[INFO] [Qnn ExecuTorch]: Initialize Qnn backend parameters for Qnn executorch backend type 2</span><span class="log">[INFO] [Qnn ExecuTorch]: Caching: Caching is in SAVE MODE.</span><span class="log">[INFO] [Qnn ExecuTorch]: Running level=3 optimization.</span><span class="log">[ERROR] [Qnn ExecuTorch]:  &lt;E&gt; unexpected GraphHtpSettings option 66</span><span class="res"> </span><span class="log">[INFO] [Qnn ExecuTorch]: Destroy Qnn context</span><span class="log">[INFO] [Qnn ExecuTorch]: Destroy Qnn device</span><span class="log">[INFO] [Qnn ExecuTorch]: Destroy Qnn backend</span><span class="log">[INFO] [Qnn ExecuTorch]: Deserializing processed data using QnnContextCustomProtocol</span><span class="log">[INFO] [Qnn ExecuTorch]: Creating new backend bundle.</span><span class="log">[INFO] [Qnn ExecuTorch]: create QNN Logger with log_level 1</span><span class="log">[INFO] [Qnn ExecuTorch]: Initialize Qnn backend parameters for Qnn executorch backend type 2</span><span class="log">[INFO] [Qnn ExecuTorch]: Caching: Caching is in RESTORE MODE.</span><span class="log">[INFO] [Qnn ExecuTorch]: QnnContextCustomProtocol expected magic number: 0x5678abcd but get: 0x2000000</span><span class="log">[INFO] [Qnn ExecuTorch]: Running level=3 optimization.</span><span class="log">[INFO] [Qnn ExecuTorch]: Deserializing processed data using QnnContextCustomProtocol</span><span class="log">[INFO] [Qnn ExecuTorch]: Use cached backend bundle for current backend: kHtpBackend</span><span class="log">[INFO] [Qnn ExecuTorch]: Initialize Qnn backend parameters for Qnn executorch backend type 2</span><span class="log">[INFO] [Qnn ExecuTorch]: Caching: Caching is in RESTORE MODE.</span><span class="log">[INFO] [Qnn ExecuTorch]: QnnContextCustomProtocol expected magic number: 0x5678abcd but get: 0x2000000</span><span class="log">[INFO] [Qnn ExecuTorch]: Running level=3 optimization.</span><span class="log">[INFO] [Qnn ExecuTorch]: Destroy Qnn context</span><span class="log">[INFO] [Qnn ExecuTorch]: Destroy Qnn context</span><span class="log">[INFO] [Qnn ExecuTorch]: Destroy Qnn device</span><span class="log">[INFO] [Qnn ExecuTorch]: Destroy Qnn backend</span><span class="res">Total delegated subgraphs: 2</span><span class="res">Number of delegated nodes: 2</span><span class="res">Number of non-delegated nodes: 3</span><span class="res"> </span><span class="res">max diff from PyTorch: 0.00010682642459869385</span></pre></details>
 
 <p><code>relu</code> 回到 CPU，圖變成 2 段。</p>
-<div class="run"><span aria-hidden="true">$</span><code>python lab_c_builder.py mine</code><button type="button" data-copy="python lab_c_builder.py mine">複製</button></div>
+<div class="lab" data-files="lab_c_builder.py npu_utils.py"><div class="run"><span aria-hidden="true">$</span><input aria-label="指令" spellcheck="false" autocomplete="off" value="python lab_c_builder.py mine"><button type="button" class="go">▶ 執行</button><button type="button" class="stop" hidden>■ 停止</button><button type="button" class="copy">複製</button></div><details class="code" open><summary>原始碼（可以修改）</summary><pre>&quot;&quot;&quot;Lab C: remove the relu op builder, watch relu fall back, then write your own.
+
+Usage: python lab_c_builder.py removed | mine | original
+No ExecuTorch source file changes: the lab edits the builder registry in memory.
+&quot;&quot;&quot;
+import sys
+
+import executorch.backends.qualcomm.python.PyQnnManagerAdaptor as PyQnn
+import torch
+from executorch.backends.qualcomm.builders import node_visitor_manager as registry
+from executorch.backends.qualcomm.builders.node_visitor import NodeVisitor
+from executorch.backends.qualcomm.builders.qnn_constants import (
+    QNN_OP_PACKAGE_NAME_QTI_AISW,
+    OpRelu,
+)
+from npu_utils import lower, run_emulator
+
+mode = sys.argv[1] if len(sys.argv) &gt; 1 else &quot;removed&quot;
+if mode != &quot;original&quot;:
+    del registry._node_visitor_dict[&quot;aten.relu.default&quot;]
+
+if mode == &quot;mine&quot;:
+
+    @registry.register_node_visitor
+    class MyRelu(NodeVisitor):
+        target = [&quot;aten.relu.default&quot;]
+
+        def define_node(self, node, nodes_to_wrappers):
+            print(&quot;MyRelu.define_node called for&quot;, node)
+            native = PyQnn.Qnn_TensorType_t.QNN_TENSOR_TYPE_NATIVE
+            # 1. Describe the input and output tensors to QNN.
+            src = self.get_node(node.args[0])
+            inp = self.define_tensor(src, node, self.get_tensor(src, node), native, nodes_to_wrappers)
+            out = self.define_tensor(node, node, self.get_tensor(node, node), native, nodes_to_wrappers)
+            # 2. Create the QNN op and connect the tensors.
+            op = PyQnn.PyQnnOpWrapper(node.name, QNN_OP_PACKAGE_NAME_QTI_AISW, OpRelu.op_name)
+            op.AddInputTensors([inp])
+            op.AddOutputTensors([out])
+            return op
+
+
+torch.manual_seed(0)
+model = torch.nn.Sequential(torch.nn.Linear(8, 8), torch.nn.ReLU(), torch.nn.Linear(8, 8)).eval()
+x = torch.randn(1, 8)
+pte, info = lower(model, x, fp16=True)
+print(info.get_summary())
+got = run_emulator(pte, x)
+with torch.no_grad():
+    print(&quot;max diff from PyTorch:&quot;, (got - model(x)).abs().max().item())
+</pre></details></div>
 
 <details class="rec"><summary>看真實輸出（34 行）</summary><pre tabindex="0"><span class="log">[INFO] [Qnn ExecuTorch]: Creating new backend bundle.</span><span class="log">[INFO] [Qnn ExecuTorch]: create QNN Logger with log_level 1</span><span class="log">[INFO qnn_partitioner.py:262] [QnnPartitioner] aten.linear.default | True</span><span class="log">[INFO qnn_partitioner.py:262] [QnnPartitioner] aten.relu.default | True</span><span class="log">[INFO qnn_partitioner.py:262] [QnnPartitioner] aten.linear.default | True</span><span class="log">[INFO qnn_partitioner.py:480] Qnn partitioner will delegate torch mutable buffer with the same I/O address during the runtime, so if your model contains mutable buffer, then you can get the better performance with skip_mutable_buffer=False. Buffers that are not floating point stay on CPU. If you encounter accuracy issue during the runtime, then please set `skip_mutable_buffer=True` and try again.</span><span class="log">[INFO qnn_preprocess.py:116] Visiting: aten_linear_default, aten.linear.default</span><span class="log">[INFO qnn_preprocess.py:116] Visiting: aten_relu_default, aten.relu.default</span><span class="log">[INFO qnn_preprocess.py:116] Visiting: aten_linear_default_1, aten.linear.default</span><span class="log">[INFO] [Qnn ExecuTorch]: Initialize Qnn backend parameters for Qnn executorch backend type 2</span><span class="log">[INFO] [Qnn ExecuTorch]: Caching: Caching is in SAVE MODE.</span><span class="log">[INFO] [Qnn ExecuTorch]: Running level=3 optimization.</span><span class="log">[ERROR] [Qnn ExecuTorch]:  &lt;E&gt; unexpected GraphHtpSettings option 66</span><span class="res"> </span><span class="log">[INFO] [Qnn ExecuTorch]: Destroy Qnn context</span><span class="log">[INFO] [Qnn ExecuTorch]: Destroy Qnn device</span><span class="log">[INFO] [Qnn ExecuTorch]: Destroy Qnn backend</span><span class="log">[INFO] [Qnn ExecuTorch]: Deserializing processed data using QnnContextCustomProtocol</span><span class="log">[INFO] [Qnn ExecuTorch]: Creating new backend bundle.</span><span class="log">[INFO] [Qnn ExecuTorch]: create QNN Logger with log_level 1</span><span class="log">[INFO] [Qnn ExecuTorch]: Initialize Qnn backend parameters for Qnn executorch backend type 2</span><span class="log">[INFO] [Qnn ExecuTorch]: Caching: Caching is in RESTORE MODE.</span><span class="log">[INFO] [Qnn ExecuTorch]: QnnContextCustomProtocol expected magic number: 0x5678abcd but get: 0x2000000</span><span class="log">[INFO] [Qnn ExecuTorch]: Running level=3 optimization.</span><span class="log">[INFO] [Qnn ExecuTorch]: Destroy Qnn context</span><span class="log">[INFO] [Qnn ExecuTorch]: Destroy Qnn device</span><span class="log">[INFO] [Qnn ExecuTorch]: Destroy Qnn backend</span><span class="res">MyRelu.define_node called for aten_relu_default</span><span class="res">MyRelu.define_node called for aten_relu_default</span><span class="res">Total delegated subgraphs: 1</span><span class="res">Number of delegated nodes: 3</span><span class="res">Number of non-delegated nodes: 1</span><span class="res"> </span><span class="res">max diff from PyTorch: 0.00010682642459869385</span></pre></details>
 
@@ -278,9 +512,9 @@ aten.convolution.default | True
 <p>這支練習只修改記憶體中的登記表，不改 ExecuTorch 的原始碼。</p>
 <h2>作業</h2>
 <ol>
-<li>在 Codespace 打開 <code>labs/lab_c_builder.py</code>。</li>
-<li>刪掉 <code>define_node</code> 的內容。</li>
+<li>在上方的編輯器刪掉 <code>define_node</code> 的內容。</li>
 <li>不看答案重寫一次。</li>
+<li>用參數 <code>mine</code> 執行。</li>
 </ol>
 <p><strong>通過標準：</strong> 圖恢復成 1 段，輸出和 PyTorch 的差距小於 0.001。</p><section class="quiz"><h2>測驗</h2><div class="q" data-a="2"><p>1. define_node 為什麼執行 2 次？</p><div class="opts"><button type="button" data-i="0">輸入和輸出各一次</button><button type="button" data-i="1">第一次失敗後重試</button><button type="button" data-i="2">分配器詢問一次，編譯一次</button></div><p class="why" role="status" hidden>所以 define_node 不應該有副作用。</p></div><div class="q" data-a="0"><p>2. 移除 relu 的 builder 後，會發生什麼？</p><div class="opts"><button type="button" data-i="0">relu 留在 CPU，圖變成 2 段</button><button type="button" data-i="1">匯出失敗</button><button type="button" data-i="2">輸出變成 0</button></div><p class="why" role="status" hidden>程式仍然正確，只是多跨一次交界。</p></div></section><label class="done"><input type="checkbox"> 我達到這個單元的標準</label><nav class="pn"><a href="#u4">← 分配器</a><a class="next" href="#u6">編譯成 context binary →</a></nav></article><article id="u6" data-u="6"><p class="kick">單元 6</p><h1>編譯成 context binary</h1><p>ExecuTorch 把每段子圖交給 QNN 編譯，再把結果放進 <code>.pte</code>。</p>
 <p>位置：<a class="src" href="https://github.com/pytorch/executorch/blob/v1.7.0/backends/qualcomm/qnn_preprocess.py" target="_blank" rel="noopener"><code>qnn_preprocess.py</code></a>。目前的流程進入 <a class="src" href="https://github.com/pytorch/executorch/blob/v1.7.0/backends/qualcomm/qnn_preprocess.py#L265" target="_blank" rel="noopener"><code>preprocess_multimethod</code> <code class=loc>qnn_preprocess.py:265</code></a>。<a class="src" href="https://github.com/pytorch/executorch/blob/v1.7.0/backends/qualcomm/qnn_preprocess.py#L156" target="_blank" rel="noopener"><code>preprocess</code> <code class=loc>qnn_preprocess.py:156</code></a> 是單一方法版本，比較短，適合先讀。</p>
@@ -316,7 +550,86 @@ aten.convolution.default | True
 </table></div>
 <p>最後，ExecuTorch 在運算圖中用一個 <code>executorch_call_delegate</code> 取代整段子圖。存成 <code>.pte</code> 後，它變成 <code>DelegateCall</code> 指令。</p>
 <h2>練習：換晶片</h2>
-<div class="run"><span aria-hidden="true">$</span><code>python lab_a_lowering.py SM8750</code><button type="button" data-copy="python lab_a_lowering.py SM8750">複製</button></div>
+<div class="lab" data-files="lab_a_lowering.py"><div class="run"><span aria-hidden="true">$</span><input aria-label="指令" spellcheck="false" autocomplete="off" value="python lab_a_lowering.py SM8750"><button type="button" class="go">▶ 執行</button><button type="button" class="stop" hidden>■ 停止</button><button type="button" class="copy">複製</button></div><details class="code" open><summary>原始碼（可以修改）</summary><pre>&quot;&quot;&quot;Lab A: watch one model pass through every AOT stage and open the NPU binary.
+
+Usage: python lab_a_lowering.py [SM8650]
+&quot;&quot;&quot;
+import json
+import logging
+import os
+import pathlib
+import subprocess
+import sys
+
+import torch
+from executorch.backends.qualcomm.python import PyQnnManagerAdaptor as PyQnn
+from executorch.backends.qualcomm.utils.utils import (
+    generate_htp_compiler_spec,
+    generate_qnn_executorch_compiler_spec,
+    get_soc_to_chipset_map,
+    to_edge_transform_and_lower_to_qnn,
+)
+
+
+class Net(torch.nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.conv = torch.nn.Conv2d(3, 8, 3, padding=1)
+
+    def forward(self, x):
+        return torch.erf(torch.relu(self.conv(x)))  # erf stays on the CPU
+
+
+def ops(graph):
+    return [getattr(n.target, &quot;__name__&quot;, str(n.target)) for n in graph.nodes if n.op == &quot;call_function&quot;]
+
+
+soc = sys.argv[1] if len(sys.argv) &gt; 1 else &quot;SM8650&quot;
+out = pathlib.Path(&quot;lab_a_out&quot;)
+out.mkdir(exist_ok=True)
+torch.manual_seed(0)
+model, x = Net().eval(), torch.randn(1, 3, 16, 16)
+
+ep = torch.export.export(model, (x,), strict=True)
+print(&quot;1. ATen graph      :&quot;, ops(ep.graph))
+
+# The partitioner and preprocess report every decision at INFO level.
+logging.getLogger().setLevel(logging.INFO)
+spec = generate_qnn_executorch_compiler_spec(
+    soc_model=get_soc_to_chipset_map()[soc],
+    backend_options=generate_htp_compiler_spec(use_fp16=True),
+)
+edge = to_edge_transform_and_lower_to_qnn(ep, None, spec)
+logging.getLogger().setLevel(logging.WARNING)
+
+gm = edge.exported_program().graph_module
+print(&quot;2. After lowering  :&quot;, ops(gm.graph))
+for name, sub in gm.named_children():
+    if not hasattr(sub, &quot;processed_bytes&quot;):
+        continue
+    print(f&quot;3. {name}: backend={sub.backend_id}, blob={len(sub.processed_bytes)} bytes&quot;)
+    print(&quot;   ops inside      :&quot;, ops(sub.original_module.graph))
+    # The blob is an ExecuTorch header followed by the QNN context binary.
+    ctx = out / f&quot;{name}_{soc}.bin&quot;
+    ctx.write_bytes(bytes(PyQnn.StripProtocol(sub.processed_bytes)))
+    info = ctx.with_suffix(&quot;.json&quot;)
+    tool = pathlib.Path(os.environ[&quot;QNN_SDK_ROOT&quot;]) / &quot;bin/x86_64-linux-clang/qnn-context-binary-utility&quot;
+    subprocess.run([str(tool), &quot;--context_binary&quot;, str(ctx), &quot;--json_file&quot;, str(info)],
+                   check=True, capture_output=True)
+    top = json.loads(info.read_text())[&quot;info&quot;]
+    print(&quot;4. Context binary  : socModel =&quot;, top.get(&quot;socModel&quot;), &quot;| buildId =&quot;, top.get(&quot;buildId&quot;))
+    for g in top[&quot;graphs&quot;]:
+        g = g[&quot;info&quot;]
+        print(&quot;   graph&quot;, g[&quot;graphName&quot;])
+        for kind in (&quot;graphInputs&quot;, &quot;graphOutputs&quot;):
+            for t in g[kind]:
+                t = t[&quot;info&quot;]
+                print(f&quot;   {kind[5:-1]:6} {t[&#x27;name&#x27;]} {t[&#x27;dimensions&#x27;]} {t[&#x27;dataType&#x27;]}&quot;)
+
+pte = out / f&quot;net_{soc}.pte&quot;
+pte.write_bytes(edge.to_executorch().buffer)
+print(&quot;5. Saved&quot;, pte)
+</pre></details></div>
 
 <details class="rec"><summary>看真實輸出（27 行）</summary><pre tabindex="0"><span class="log">[INFO] [Qnn ExecuTorch]: Creating new backend bundle.</span><span class="log">[INFO] [Qnn ExecuTorch]: create QNN Logger with log_level 1</span><span class="log">[INFO qnn_partitioner.py:238] [QnnPartitioner] aten.erf.default | No node visitor, unsupported</span><span class="log">[INFO qnn_partitioner.py:262] [QnnPartitioner] aten.relu.default | True</span><span class="log">[INFO qnn_partitioner.py:262] [QnnPartitioner] aten.convolution.default | True</span><span class="log">[INFO qnn_partitioner.py:480] Qnn partitioner will delegate torch mutable buffer with the same I/O address during the runtime, so if your model contains mutable buffer, then you can get the better performance with skip_mutable_buffer=False. Buffers that are not floating point stay on CPU. If you encounter accuracy issue during the runtime, then please set `skip_mutable_buffer=True` and try again.</span><span class="log">[INFO qnn_preprocess.py:116] Visiting: aten_permute_copy_default, aten.permute_copy.default</span><span class="log">[INFO qnn_preprocess.py:116] Visiting: aten_convolution_default, aten.convolution.default</span><span class="log">[INFO qnn_preprocess.py:116] Visiting: aten_relu_default, aten.relu.default</span><span class="log">[INFO qnn_preprocess.py:116] Visiting: aten_permute_copy_default_1, aten.permute_copy.default</span><span class="log">[INFO] [Qnn ExecuTorch]: Initialize Qnn backend parameters for Qnn executorch backend type 2</span><span class="log">[INFO] [Qnn ExecuTorch]: Caching: Caching is in SAVE MODE.</span><span class="log">[INFO] [Qnn ExecuTorch]: Running level=3 optimization.</span><span class="log">[ERROR] [Qnn ExecuTorch]:  &lt;E&gt; unexpected GraphHtpSettings option 66</span><span class="res"> </span><span class="log">[INFO] [Qnn ExecuTorch]: Destroy Qnn context</span><span class="log">[INFO] [Qnn ExecuTorch]: Destroy Qnn device</span><span class="log">[INFO] [Qnn ExecuTorch]: Destroy Qnn backend</span><span class="res">1. ATen graph      : [&#x27;conv2d.default&#x27;, &#x27;relu.default&#x27;, &#x27;erf.default&#x27;]</span><span class="res">2. After lowering  : [&#x27;executorch_call_delegate&#x27;, &#x27;getitem&#x27;, &#x27;aten.erf.default&#x27;]</span><span class="res">3. lowered_module_0: backend=QnnBackend, blob=53504 bytes</span><span class="res">   ops inside      : [&#x27;aten.convolution.default&#x27;, &#x27;aten.relu.default&#x27;]</span><span class="res">4. Context binary  : socModel = 69 | buildId = v2.51.0.260929181845</span><span class="res">   graph forward</span><span class="res">   Input  input_0_x@0 [1, 3, 16, 16] QNN_DATATYPE_FLOAT_32</span><span class="res">   Output output_aten_permute_copy_default_1@0 [1, 8, 16, 16] QNN_DATATYPE_FLOAT_32</span><span class="res">5. Saved lab_a_out/net_SM8750.pte</span></pre></details>
 
@@ -352,7 +665,64 @@ aten.convolution.default | True
 
 <h2>練習</h2>
 <p>先執行過 Lab A，再執行：</p>
-<div class="run"><span aria-hidden="true">$</span><code>python lab_b_runtime.py</code><button type="button" data-copy="python lab_b_runtime.py">複製</button></div>
+<div class="lab" data-files="lab_b_runtime.py"><div class="run"><span aria-hidden="true">$</span><input aria-label="指令" spellcheck="false" autocomplete="off" value="python lab_b_runtime.py"><button type="button" class="go">▶ 執行</button><button type="button" class="stop" hidden>■ 停止</button><button type="button" class="copy">複製</button></div><details class="code" open><summary>原始碼（可以修改）</summary><pre>&quot;&quot;&quot;Lab B: load Lab A&#x27;s .pte, run it, and measure the NPU part and the CPU part.
+
+Usage: python lab_b_runtime.py [SM8650]     Run lab_a_lowering.py first.
+&quot;&quot;&quot;
+import pathlib
+import sys
+import time
+
+import torch
+from executorch.devtools import Inspector
+from executorch.runtime import Runtime
+
+soc = sys.argv[1] if len(sys.argv) &gt; 1 else &quot;SM8650&quot;
+out = pathlib.Path(&quot;lab_a_out&quot;)
+pte = out / f&quot;net_{soc}.pte&quot;
+if not pte.exists():
+    sys.exit(f&quot;{pte} is missing. Run: python lab_a_lowering.py {soc}&quot;)
+
+
+def say(text):
+    print(f&quot;\n### {text}&quot;, flush=True)
+
+
+# The same seed and order as Lab A give the same weights and the same input.
+torch.manual_seed(0)
+conv, x = torch.nn.Conv2d(3, 8, 3, padding=1), torch.randn(1, 3, 16, 16)
+with torch.no_grad():
+    expected = torch.erf(torch.relu(conv(x)))
+
+rt = Runtime.get()
+say(&quot;1. register: backends in this process&quot;)
+print(rt.backend_registry.registered_backend_names)
+
+# A runtime option. It reaches QnnExecuTorchBackend::set_option.
+rt.backend_registry.set_option(&quot;QnnBackend&quot;, {&quot;qnn_runtime_profile_level&quot;: 2})
+program = rt.load_program(pte, enable_etdump=True, debug_buffer_size=1_000_000)
+
+say(&quot;2. load_method: QnnBackend init&quot;)
+t0 = time.perf_counter()
+method = program.load_method(&quot;forward&quot;)
+t1 = time.perf_counter()
+
+say(&quot;3. execute: 5 times&quot;)
+for _ in range(5):
+    got = method.execute([x])[0]
+t2 = time.perf_counter()
+print(f&quot;load {1000 * (t1 - t0):.1f} ms, one run {1000 * (t2 - t1) / 5:.1f} ms (emulator, not a phone)&quot;)
+print(&quot;max diff from PyTorch:&quot;, (got - expected).abs().max().item())
+
+say(&quot;4. profile&quot;)
+etdump = out / &quot;etdump.etdp&quot;
+program.write_etdump_result_to_file(str(etdump), str(out / &quot;debug.bin&quot;))
+df = Inspector(etdump_path=str(etdump)).to_dataframe()
+print(df[[&quot;event_block_name&quot;, &quot;event_name&quot;, &quot;avg (ms)&quot;]].to_string())
+
+say(&quot;5. destroy&quot;)
+del got, method, program
+</pre></details></div>
 
 <details class="rec"><summary>看真實輸出（42 行）</summary><pre tabindex="0"><span class="res">### 1. register: backends in this process</span><span class="res">[&#x27;QnnBackend&#x27;, &#x27;OpenvinoBackend&#x27;, &#x27;CudaBackend&#x27;, &#x27;XnnpackBackend&#x27;, &#x27;VgfBackend&#x27;]</span><span class="res"> </span><span class="res">### 2. load_method: QnnBackend init</span><span class="log">[INFO] [Qnn ExecuTorch]: Deserializing processed data using QnnContextCustomProtocol</span><span class="log">[INFO] [Qnn ExecuTorch]: Creating new backend bundle.</span><span class="log">[INFO] [Qnn ExecuTorch]: create QNN Logger with log_level 1</span><span class="log">[INFO] [Qnn ExecuTorch]: Initialize Qnn backend parameters for Qnn executorch backend type 2</span><span class="log">[INFO] [Qnn ExecuTorch]: Caching: Caching is in RESTORE MODE.</span><span class="log">[INFO] [Qnn ExecuTorch]: QnnContextCustomProtocol expected magic number: 0x5678abcd but get: 0x2000000</span><span class="log">[INFO] [Qnn ExecuTorch]: Running level=3 optimization.</span><span class="res"> </span><span class="res">### 3. execute: 5 times</span><span class="res">load 25.6 ms, one run 2.9 ms (emulator, not a phone)</span><span class="res">max diff from PyTorch: 0.0007406175136566162</span><span class="res"> </span><span class="res">### 4. profile</span><span class="res">   event_block_name                                    event_name   avg (ms)</span><span class="res">0           Default                                  Method::init  25.561143</span><span class="res">1           Default                          Program::load_method  25.565201</span><span class="res">2           Execute            Number of HVX threads used (count)   0.000000</span><span class="res">3           Execute               Num times yield occured (count)   0.000000</span><span class="res">4           Execute            Time for initial VTCM acquire (us)   0.001168</span><span class="res">5           Execute  Time for HVX + HMX power on and acquire (us)   0.050360</span><span class="res">6           Execute           Accelerator (execute) time (cycles)   0.244168</span><span class="res">7           Execute                         Input OpId_2 (cycles)   0.000365</span><span class="res">8           Execute    aten_permute_copy_default:OpId_17 (cycles)   0.062649</span><span class="res">9           Execute     aten_convolution_default:OpId_23 (cycles)   0.000000</span><span class="res">10          Execute            aten_relu_default:OpId_26 (cycles)   0.046985</span><span class="res">11          Execute  aten_permute_copy_default_1:OpId_28 (cycles)   0.133527</span><span class="res">12          Execute                        Output OpId_3 (cycles)   0.000642</span><span class="res">13          Execute               Accelerator (execute) time (us)   0.002486</span><span class="res">14          Execute                       QNN (execute) time (us)   0.002526</span><span class="res">15          Execute                                 DELEGATE_CALL   2.557728</span><span class="res">16          Execute                           native_call_erf.out   0.188897</span><span class="res">17          Execute                                 OPERATOR_CALL   0.189396</span><span class="res">18          Execute                               Method::execute   2.748383</span><span class="res"> </span><span class="res">### 5. destroy</span><span class="log">[INFO] [Qnn ExecuTorch]: Destroy Qnn context</span><span class="log">[INFO] [Qnn ExecuTorch]: Destroy Qnn device</span><span class="log">[INFO] [Qnn ExecuTorch]: Destroy Qnn backend</span></pre></details>
 
@@ -490,11 +860,81 @@ qnn_executor_runner
 <li>用 Lab B 的方法讀取 <code>etdump.etdp</code>。</li>
 </ol>
 <p>完整指令在 <a class="src" href="https://github.com/pytorch/executorch/blob/v1.7.0/docs/source/backends-qualcomm.md" target="_blank" rel="noopener"><code>backends-qualcomm.md</code></a>。</p><section class="quiz"><h2>測驗</h2><div class="q" data-a="2"><p>1. 換手機後，哪個檔案一定要配合晶片架構？</p><div class="opts"><button type="button" data-i="0">libQnnSystem.so</button><button type="button" data-i="1">輸入資料</button><button type="button" data-i="2">Stub 和 Skel</button></div><p class="why" role="status" hidden>例如 SM8650 使用 V75。</p></div></section><label class="done"><input type="checkbox"> 我達到這個單元的標準</label><nav class="pn"><a href="#u9">← 從 CPU 到 NPU</a><a class="next" href="#u11">處理不支援的運算 →</a></nav></article><article id="u11" data-u="11"><p class="kick">單元 11</p><h1>處理不支援的運算</h1><p>一個不支援的運算會把圖切成兩段。資料要多跨一次 CPU 和 NPU 的交界。</p>
-<div class="run"><span aria-hidden="true">$</span><code>python lab11_fallback.py erf</code><button type="button" data-copy="python lab11_fallback.py erf">複製</button></div>
+<div class="lab" data-files="lab11_fallback.py npu_utils.py"><div class="run"><span aria-hidden="true">$</span><input aria-label="指令" spellcheck="false" autocomplete="off" value="python lab11_fallback.py erf"><button type="button" class="go">▶ 執行</button><button type="button" class="stop" hidden>■ 停止</button><button type="button" class="copy">複製</button></div><details class="code" open><summary>原始碼（可以修改）</summary><pre>&quot;&quot;&quot;Lab 11: see one unsupported op split the graph, then replace it.&quot;&quot;&quot;
+import sys
+
+import torch
+from npu_utils import lower, run_emulator
+
+OPS = {
+    &quot;relu&quot;: torch.relu,
+    &quot;erf&quot;: torch.erf,  # the partitioner leaves this on the CPU
+    &quot;erf_tanh&quot;: lambda x: torch.tanh(1.2 * x),  # approximation of erf, supported
+}
+
+
+class Net(torch.nn.Module):
+    def __init__(self, op):
+        super().__init__()
+        self.a, self.b, self.op = torch.nn.Linear(8, 8), torch.nn.Linear(8, 8), op
+
+    def forward(self, x):
+        return self.b(self.op(self.a(x)))
+
+
+name = sys.argv[1] if len(sys.argv) &gt; 1 else &quot;relu&quot;
+torch.manual_seed(0)
+model = Net(OPS[name]).eval()
+x = torch.randn(1, 8)
+pte, info = lower(model, x, fp16=True)
+print(info.get_summary())
+print(info.get_operator_delegation_dataframe().to_string())
+got = run_emulator(pte, x)
+with torch.no_grad():
+    print(&quot;max diff, emulator vs this model in PyTorch:&quot;, (got - model(x)).abs().max().item())
+    if name == &quot;erf_tanh&quot;:
+        model.op = torch.erf
+        print(&quot;max diff, emulator vs original erf model:  &quot;, (got - model(x)).abs().max().item())
+</pre></details></div>
 
 <details class="rec"><summary>看真實輸出（49 行）</summary><pre tabindex="0"><span class="log">[INFO] [Qnn ExecuTorch]: Creating new backend bundle.</span><span class="log">[INFO] [Qnn ExecuTorch]: create QNN Logger with log_level 1</span><span class="log">[INFO qnn_partitioner.py:262] [QnnPartitioner] aten.linear.default | True</span><span class="log">[INFO qnn_partitioner.py:238] [QnnPartitioner] aten.erf.default | No node visitor, unsupported</span><span class="log">[INFO qnn_partitioner.py:262] [QnnPartitioner] aten.linear.default | True</span><span class="log">[INFO qnn_partitioner.py:480] Qnn partitioner will delegate torch mutable buffer with the same I/O address during the runtime, so if your model contains mutable buffer, then you can get the better performance with skip_mutable_buffer=False. Buffers that are not floating point stay on CPU. If you encounter accuracy issue during the runtime, then please set `skip_mutable_buffer=True` and try again.</span><span class="log">[INFO qnn_preprocess.py:116] Visiting: aten_linear_default, aten.linear.default</span><span class="log">[INFO] [Qnn ExecuTorch]: Initialize Qnn backend parameters for Qnn executorch backend type 2</span><span class="log">[INFO] [Qnn ExecuTorch]: Caching: Caching is in SAVE MODE.</span><span class="log">[INFO] [Qnn ExecuTorch]: Running level=3 optimization.</span><span class="log">[ERROR] [Qnn ExecuTorch]:  &lt;E&gt; unexpected GraphHtpSettings option 66</span><span class="res"> </span><span class="log">[INFO] [Qnn ExecuTorch]: Destroy Qnn context</span><span class="log">[INFO qnn_preprocess.py:116] Visiting: aten_linear_default_1, aten.linear.default</span><span class="log">[INFO] [Qnn ExecuTorch]: Initialize Qnn backend parameters for Qnn executorch backend type 2</span><span class="log">[INFO] [Qnn ExecuTorch]: Caching: Caching is in SAVE MODE.</span><span class="log">[INFO] [Qnn ExecuTorch]: Running level=3 optimization.</span><span class="log">[ERROR] [Qnn ExecuTorch]:  &lt;E&gt; unexpected GraphHtpSettings option 66</span><span class="res"> </span><span class="log">[INFO] [Qnn ExecuTorch]: Destroy Qnn context</span><span class="log">[INFO] [Qnn ExecuTorch]: Destroy Qnn device</span><span class="log">[INFO] [Qnn ExecuTorch]: Destroy Qnn backend</span><span class="log">[INFO] [Qnn ExecuTorch]: Deserializing processed data using QnnContextCustomProtocol</span><span class="log">[INFO] [Qnn ExecuTorch]: Creating new backend bundle.</span><span class="log">[INFO] [Qnn ExecuTorch]: create QNN Logger with log_level 1</span><span class="log">[INFO] [Qnn ExecuTorch]: Initialize Qnn backend parameters for Qnn executorch backend type 2</span><span class="log">[INFO] [Qnn ExecuTorch]: Caching: Caching is in RESTORE MODE.</span><span class="log">[INFO] [Qnn ExecuTorch]: QnnContextCustomProtocol expected magic number: 0x5678abcd but get: 0x2000000</span><span class="log">[INFO] [Qnn ExecuTorch]: Running level=3 optimization.</span><span class="log">[INFO] [Qnn ExecuTorch]: Deserializing processed data using QnnContextCustomProtocol</span><span class="log">[INFO] [Qnn ExecuTorch]: Use cached backend bundle for current backend: kHtpBackend</span><span class="log">[INFO] [Qnn ExecuTorch]: Initialize Qnn backend parameters for Qnn executorch backend type 2</span><span class="log">[INFO] [Qnn ExecuTorch]: Caching: Caching is in RESTORE MODE.</span><span class="log">[INFO] [Qnn ExecuTorch]: QnnContextCustomProtocol expected magic number: 0x5678abcd but get: 0x2000000</span><span class="log">[INFO] [Qnn ExecuTorch]: Running level=3 optimization.</span><span class="log">[INFO] [Qnn ExecuTorch]: Destroy Qnn context</span><span class="log">[INFO] [Qnn ExecuTorch]: Destroy Qnn context</span><span class="log">[INFO] [Qnn ExecuTorch]: Destroy Qnn device</span><span class="log">[INFO] [Qnn ExecuTorch]: Destroy Qnn backend</span><span class="res">Total delegated subgraphs: 2</span><span class="res">Number of delegated nodes: 2</span><span class="res">Number of non-delegated nodes: 3</span><span class="res"> </span><span class="res">               op_type  occurrences_in_delegated_graphs  occurrences_in_non_delegated_graphs</span><span class="res">0     aten_erf_default                                0                                    1</span><span class="res">1  aten_linear_default                                2                                    0</span><span class="res">2              getitem                                0                                    2</span><span class="res">3                Total                                2                                    3</span><span class="res">max diff, emulator vs this model in PyTorch: 8.180923759937286e-05</span></pre></details>
 
-<div class="run"><span aria-hidden="true">$</span><code>python lab11_fallback.py erf_tanh</code><button type="button" data-copy="python lab11_fallback.py erf_tanh">複製</button></div>
+<div class="lab" data-files="lab11_fallback.py npu_utils.py"><div class="run"><span aria-hidden="true">$</span><input aria-label="指令" spellcheck="false" autocomplete="off" value="python lab11_fallback.py erf_tanh"><button type="button" class="go">▶ 執行</button><button type="button" class="stop" hidden>■ 停止</button><button type="button" class="copy">複製</button></div><details class="code" open><summary>原始碼（可以修改）</summary><pre>&quot;&quot;&quot;Lab 11: see one unsupported op split the graph, then replace it.&quot;&quot;&quot;
+import sys
+
+import torch
+from npu_utils import lower, run_emulator
+
+OPS = {
+    &quot;relu&quot;: torch.relu,
+    &quot;erf&quot;: torch.erf,  # the partitioner leaves this on the CPU
+    &quot;erf_tanh&quot;: lambda x: torch.tanh(1.2 * x),  # approximation of erf, supported
+}
+
+
+class Net(torch.nn.Module):
+    def __init__(self, op):
+        super().__init__()
+        self.a, self.b, self.op = torch.nn.Linear(8, 8), torch.nn.Linear(8, 8), op
+
+    def forward(self, x):
+        return self.b(self.op(self.a(x)))
+
+
+name = sys.argv[1] if len(sys.argv) &gt; 1 else &quot;relu&quot;
+torch.manual_seed(0)
+model = Net(OPS[name]).eval()
+x = torch.randn(1, 8)
+pte, info = lower(model, x, fp16=True)
+print(info.get_summary())
+print(info.get_operator_delegation_dataframe().to_string())
+got = run_emulator(pte, x)
+with torch.no_grad():
+    print(&quot;max diff, emulator vs this model in PyTorch:&quot;, (got - model(x)).abs().max().item())
+    if name == &quot;erf_tanh&quot;:
+        model.op = torch.erf
+        print(&quot;max diff, emulator vs original erf model:  &quot;, (got - model(x)).abs().max().item())
+</pre></details></div>
 
 <details class="rec"><summary>看真實輸出（41 行）</summary><pre tabindex="0"><span class="log">[INFO] [Qnn ExecuTorch]: Creating new backend bundle.</span><span class="log">[INFO] [Qnn ExecuTorch]: create QNN Logger with log_level 1</span><span class="log">[INFO qnn_partitioner.py:262] [QnnPartitioner] aten.linear.default | True</span><span class="log">[INFO qnn_partitioner.py:262] [QnnPartitioner] aten.tanh.default | True</span><span class="log">[INFO qnn_partitioner.py:262] [QnnPartitioner] aten.mul.Tensor | True</span><span class="log">[INFO qnn_partitioner.py:262] [QnnPartitioner] aten.linear.default | True</span><span class="log">[INFO qnn_partitioner.py:480] Qnn partitioner will delegate torch mutable buffer with the same I/O address during the runtime, so if your model contains mutable buffer, then you can get the better performance with skip_mutable_buffer=False. Buffers that are not floating point stay on CPU. If you encounter accuracy issue during the runtime, then please set `skip_mutable_buffer=True` and try again.</span><span class="log">[INFO qnn_preprocess.py:116] Visiting: aten_linear_default, aten.linear.default</span><span class="log">[INFO qnn_preprocess.py:116] Visiting: aten_mul_tensor, aten.mul.Tensor</span><span class="log">[INFO qnn_preprocess.py:116] Visiting: aten_tanh_default, aten.tanh.default</span><span class="log">[INFO qnn_preprocess.py:116] Visiting: aten_linear_default_1, aten.linear.default</span><span class="log">[INFO] [Qnn ExecuTorch]: Initialize Qnn backend parameters for Qnn executorch backend type 2</span><span class="log">[INFO] [Qnn ExecuTorch]: Caching: Caching is in SAVE MODE.</span><span class="log">[INFO] [Qnn ExecuTorch]: Running level=3 optimization.</span><span class="log">[ERROR] [Qnn ExecuTorch]:  &lt;E&gt; unexpected GraphHtpSettings option 66</span><span class="res"> </span><span class="log">[INFO] [Qnn ExecuTorch]: Destroy Qnn context</span><span class="log">[INFO] [Qnn ExecuTorch]: Destroy Qnn device</span><span class="log">[INFO] [Qnn ExecuTorch]: Destroy Qnn backend</span><span class="log">[INFO] [Qnn ExecuTorch]: Deserializing processed data using QnnContextCustomProtocol</span><span class="log">[INFO] [Qnn ExecuTorch]: Creating new backend bundle.</span><span class="log">[INFO] [Qnn ExecuTorch]: create QNN Logger with log_level 1</span><span class="log">[INFO] [Qnn ExecuTorch]: Initialize Qnn backend parameters for Qnn executorch backend type 2</span><span class="log">[INFO] [Qnn ExecuTorch]: Caching: Caching is in RESTORE MODE.</span><span class="log">[INFO] [Qnn ExecuTorch]: QnnContextCustomProtocol expected magic number: 0x5678abcd but get: 0x2000000</span><span class="log">[INFO] [Qnn ExecuTorch]: Running level=3 optimization.</span><span class="log">[INFO] [Qnn ExecuTorch]: Destroy Qnn context</span><span class="log">[INFO] [Qnn ExecuTorch]: Destroy Qnn device</span><span class="log">[INFO] [Qnn ExecuTorch]: Destroy Qnn backend</span><span class="res">Total delegated subgraphs: 1</span><span class="res">Number of delegated nodes: 4</span><span class="res">Number of non-delegated nodes: 1</span><span class="res"> </span><span class="res">               op_type  occurrences_in_delegated_graphs  occurrences_in_non_delegated_graphs</span><span class="res">0  aten_linear_default                                2                                    0</span><span class="res">1      aten_mul_tensor                                1                                    0</span><span class="res">2    aten_tanh_default                                1                                    0</span><span class="res">3              getitem                                0                                    1</span><span class="res">4                Total                                4                                    1</span><span class="res">max diff, emulator vs this model in PyTorch: 0.00018866360187530518</span><span class="res">max diff, emulator vs original erf model:   0.014215677045285702</span></pre></details>
 
@@ -544,11 +984,81 @@ qnn_executor_runner
 </ol>
 <h2>練習</h2>
 <p><code>8a8w</code> 表示啟動值（中間結果）和權重都用 8 位元。<code>16a8w</code> 表示啟動值用 16 位元。</p>
-<div class="run"><span aria-hidden="true">$</span><code>python lab12_quant.py 8a8w</code><button type="button" data-copy="python lab12_quant.py 8a8w">複製</button></div>
+<div class="lab" data-files="lab12_quant.py npu_utils.py"><div class="run"><span aria-hidden="true">$</span><input aria-label="指令" spellcheck="false" autocomplete="off" value="python lab12_quant.py 8a8w"><button type="button" class="go">▶ 執行</button><button type="button" class="stop" hidden>■ 停止</button><button type="button" class="copy">複製</button></div><details class="code" open><summary>原始碼（可以修改）</summary><pre>&quot;&quot;&quot;Lab 12: quantize a small CNN yourself and separate the two sources of error.&quot;&quot;&quot;
+import os
+import sys
+
+import torch
+from executorch.backends.qualcomm.export_utils import make_quantizer
+from executorch.backends.qualcomm.quantizer.quantizer import QuantDtype
+from npu_utils import lower, run_emulator, sqnr_db
+from torchao.quantization.pt2e.quantize_pt2e import convert_pt2e, prepare_pt2e
+
+dtype = sys.argv[1] if len(sys.argv) &gt; 1 else &quot;8a8w&quot;
+torch.manual_seed(0)
+# Homework: size 32 and pool 8 change the B result. Set SIZE=32 POOL=8 in the shell.
+SIZE, POOL = int(os.environ.get(&quot;SIZE&quot;, 28)), int(os.environ.get(&quot;POOL&quot;, 7))
+model = torch.nn.Sequential(
+    torch.nn.Conv2d(3, 8, 3, padding=1), torch.nn.ReLU(), torch.nn.AvgPool2d(POOL),
+    torch.nn.Flatten(), torch.nn.Linear(8 * (SIZE // POOL) ** 2, 16),
+).eval()
+x = torch.randn(1, 3, SIZE, SIZE)
+
+quantizer = make_quantizer(quant_dtype=getattr(QuantDtype, &quot;use_&quot; + dtype), soc_model=&quot;SM8650&quot;)
+m = torch.export.export(model, (x,), strict=True).module()
+m = prepare_pt2e(m, quantizer)            # 1. insert observers
+for _ in range(16):                       # 2. calibrate: observe value ranges
+    m(torch.randn(1, 3, SIZE, SIZE))
+m = convert_pt2e(m)                       # 3. replace observers with quantize/dequantize
+
+with torch.no_grad():
+    fp, q = model(x), m(x)
+pte, info = lower(m, x, fp16=False)
+got = run_emulator(pte, x)
+print(info.get_summary())
+print(f&quot;A quantization loss  (PyTorch quantized vs float):    {sqnr_db(fp, q):.1f} dB&quot;)
+print(f&quot;B conversion error   (emulator vs PyTorch quantized): {sqnr_db(q, got):.1f} dB&quot;)
+print(f&quot;C total error        (emulator vs float):             {sqnr_db(fp, got):.1f} dB&quot;)
+</pre></details></div>
 
 <details class="rec"><summary>看真實輸出（48 行）</summary><pre tabindex="0"><span class="log">[WARNING backend_opinfo_adapter.py:98] The backend_opinfo module couldn&#x27;t be imported, so the abstract implementation will be used instead. This might be because the QNN SDK could not be set up, because $QNN_SDK_ROOT/lib/python isn&#x27;t included in your PYTHONPATH, or because the `BackendOpInfo` API isn&#x27;t available in your QNN SDK version. Note that the `BackendOpInfo` API is supported starting from QNN SDK 2.41 and above.</span><span class="log">[INFO] [Qnn ExecuTorch]: Creating new backend bundle.</span><span class="log">[INFO] [Qnn ExecuTorch]: create QNN Logger with log_level 1</span><span class="log">[INFO qnn_partitioner.py:262] [QnnPartitioner] aten.linear.default | True</span><span class="log">[INFO qnn_partitioner.py:262] [QnnPartitioner] aten.view_copy.default | True</span><span class="log">[INFO qnn_partitioner.py:262] [QnnPartitioner] aten.avg_pool2d.default | True</span><span class="log">[INFO qnn_partitioner.py:262] [QnnPartitioner] aten.relu.default | True</span><span class="log">[INFO qnn_partitioner.py:262] [QnnPartitioner] aten.convolution.default | True</span><span class="log">[INFO qnn_partitioner.py:189] [QnnPartitioner] quantized_decomposed.dequantize_per_tensor.default | Forced Passed</span><span class="log">[INFO qnn_partitioner.py:189] [QnnPartitioner] quantized_decomposed.dequantize_per_tensor.default | Forced Passed</span><span class="log">[INFO qnn_partitioner.py:189] [QnnPartitioner] quantized_decomposed.dequantize_per_channel.default | Forced Passed</span><span class="log">[INFO qnn_partitioner.py:189] [QnnPartitioner] quantized_decomposed.dequantize_per_channel.default | Forced Passed</span><span class="log">[INFO qnn_partitioner.py:189] [QnnPartitioner] aten._to_copy.default | Forced Passed</span><span class="log">[INFO qnn_partitioner.py:480] Qnn partitioner will delegate torch mutable buffer with the same I/O address during the runtime, so if your model contains mutable buffer, then you can get the better performance with skip_mutable_buffer=False. Buffers that are not floating point stay on CPU. If you encounter accuracy issue during the runtime, then please set `skip_mutable_buffer=True` and try again.</span><span class="log">[INFO qnn_preprocess.py:116] Visiting: quantized_decomposed_quantize_per_tensor_default, quantized_decomposed.quantize_per_tensor.default</span><span class="log">[INFO qnn_preprocess.py:116] Visiting: aten_permute_copy_default, aten.permute_copy.default</span><span class="log">[INFO qnn_preprocess.py:116] Visiting: aten_convolution_default, aten.convolution.default</span><span class="log">[INFO qnn_preprocess.py:116] Visiting: aten_relu_default, aten.relu.default</span><span class="log">[INFO qnn_preprocess.py:116] Visiting: aten_avg_pool2d_default, aten.avg_pool2d.default</span><span class="log">[INFO qnn_preprocess.py:116] Visiting: aten_permute_copy_default_1, aten.permute_copy.default</span><span class="log">[INFO qnn_preprocess.py:116] Visiting: aten_view_copy_default, aten.view_copy.default</span><span class="log">[INFO qnn_preprocess.py:116] Visiting: aten_linear_default, aten.linear.default</span><span class="log">[INFO qnn_preprocess.py:116] Visiting: quantized_decomposed_dequantize_per_tensor_default_2, quantized_decomposed.dequantize_per_tensor.default</span><span class="log">[INFO] [Qnn ExecuTorch]: Initialize Qnn backend parameters for Qnn executorch backend type 2</span><span class="log">[INFO] [Qnn ExecuTorch]: Caching: Caching is in SAVE MODE.</span><span class="log">[INFO] [Qnn ExecuTorch]: Running level=3 optimization.</span><span class="log">[ERROR] [Qnn ExecuTorch]:  &lt;E&gt; unexpected GraphHtpSettings option 66</span><span class="res"> </span><span class="log">[INFO] [Qnn ExecuTorch]: Destroy Qnn context</span><span class="log">[INFO] [Qnn ExecuTorch]: Destroy Qnn device</span><span class="log">[INFO] [Qnn ExecuTorch]: Destroy Qnn backend</span><span class="log">[INFO] [Qnn ExecuTorch]: Deserializing processed data using QnnContextCustomProtocol</span><span class="log">[INFO] [Qnn ExecuTorch]: Creating new backend bundle.</span><span class="log">[INFO] [Qnn ExecuTorch]: create QNN Logger with log_level 1</span><span class="log">[INFO] [Qnn ExecuTorch]: Initialize Qnn backend parameters for Qnn executorch backend type 2</span><span class="log">[INFO] [Qnn ExecuTorch]: Caching: Caching is in RESTORE MODE.</span><span class="log">[INFO] [Qnn ExecuTorch]: QnnContextCustomProtocol expected magic number: 0x5678abcd but get: 0x2000000</span><span class="log">[INFO] [Qnn ExecuTorch]: Running level=3 optimization.</span><span class="log">[INFO] [Qnn ExecuTorch]: Destroy Qnn context</span><span class="log">[INFO] [Qnn ExecuTorch]: Destroy Qnn device</span><span class="log">[INFO] [Qnn ExecuTorch]: Destroy Qnn backend</span><span class="res">Total delegated subgraphs: 1</span><span class="res">Number of delegated nodes: 10</span><span class="res">Number of non-delegated nodes: 1</span><span class="res"> </span><span class="res">A quantization loss  (PyTorch quantized vs float):    32.2 dB</span><span class="res">B conversion error   (emulator vs PyTorch quantized): 42.0 dB</span><span class="res">C total error        (emulator vs float):             32.1 dB</span></pre></details>
 
-<div class="run"><span aria-hidden="true">$</span><code>python lab12_quant.py 16a8w</code><button type="button" data-copy="python lab12_quant.py 16a8w">複製</button></div>
+<div class="lab" data-files="lab12_quant.py npu_utils.py"><div class="run"><span aria-hidden="true">$</span><input aria-label="指令" spellcheck="false" autocomplete="off" value="python lab12_quant.py 16a8w"><button type="button" class="go">▶ 執行</button><button type="button" class="stop" hidden>■ 停止</button><button type="button" class="copy">複製</button></div><details class="code" open><summary>原始碼（可以修改）</summary><pre>&quot;&quot;&quot;Lab 12: quantize a small CNN yourself and separate the two sources of error.&quot;&quot;&quot;
+import os
+import sys
+
+import torch
+from executorch.backends.qualcomm.export_utils import make_quantizer
+from executorch.backends.qualcomm.quantizer.quantizer import QuantDtype
+from npu_utils import lower, run_emulator, sqnr_db
+from torchao.quantization.pt2e.quantize_pt2e import convert_pt2e, prepare_pt2e
+
+dtype = sys.argv[1] if len(sys.argv) &gt; 1 else &quot;8a8w&quot;
+torch.manual_seed(0)
+# Homework: size 32 and pool 8 change the B result. Set SIZE=32 POOL=8 in the shell.
+SIZE, POOL = int(os.environ.get(&quot;SIZE&quot;, 28)), int(os.environ.get(&quot;POOL&quot;, 7))
+model = torch.nn.Sequential(
+    torch.nn.Conv2d(3, 8, 3, padding=1), torch.nn.ReLU(), torch.nn.AvgPool2d(POOL),
+    torch.nn.Flatten(), torch.nn.Linear(8 * (SIZE // POOL) ** 2, 16),
+).eval()
+x = torch.randn(1, 3, SIZE, SIZE)
+
+quantizer = make_quantizer(quant_dtype=getattr(QuantDtype, &quot;use_&quot; + dtype), soc_model=&quot;SM8650&quot;)
+m = torch.export.export(model, (x,), strict=True).module()
+m = prepare_pt2e(m, quantizer)            # 1. insert observers
+for _ in range(16):                       # 2. calibrate: observe value ranges
+    m(torch.randn(1, 3, SIZE, SIZE))
+m = convert_pt2e(m)                       # 3. replace observers with quantize/dequantize
+
+with torch.no_grad():
+    fp, q = model(x), m(x)
+pte, info = lower(m, x, fp16=False)
+got = run_emulator(pte, x)
+print(info.get_summary())
+print(f&quot;A quantization loss  (PyTorch quantized vs float):    {sqnr_db(fp, q):.1f} dB&quot;)
+print(f&quot;B conversion error   (emulator vs PyTorch quantized): {sqnr_db(q, got):.1f} dB&quot;)
+print(f&quot;C total error        (emulator vs float):             {sqnr_db(fp, got):.1f} dB&quot;)
+</pre></details></div>
 
 <details class="rec"><summary>看真實輸出（48 行）</summary><pre tabindex="0"><span class="log">[WARNING backend_opinfo_adapter.py:98] The backend_opinfo module couldn&#x27;t be imported, so the abstract implementation will be used instead. This might be because the QNN SDK could not be set up, because $QNN_SDK_ROOT/lib/python isn&#x27;t included in your PYTHONPATH, or because the `BackendOpInfo` API isn&#x27;t available in your QNN SDK version. Note that the `BackendOpInfo` API is supported starting from QNN SDK 2.41 and above.</span><span class="log">[INFO] [Qnn ExecuTorch]: Creating new backend bundle.</span><span class="log">[INFO] [Qnn ExecuTorch]: create QNN Logger with log_level 1</span><span class="log">[INFO qnn_partitioner.py:262] [QnnPartitioner] aten.linear.default | True</span><span class="log">[INFO qnn_partitioner.py:262] [QnnPartitioner] aten.view_copy.default | True</span><span class="log">[INFO qnn_partitioner.py:262] [QnnPartitioner] aten.avg_pool2d.default | True</span><span class="log">[INFO qnn_partitioner.py:262] [QnnPartitioner] aten.relu.default | True</span><span class="log">[INFO qnn_partitioner.py:262] [QnnPartitioner] aten.convolution.default | True</span><span class="log">[INFO qnn_partitioner.py:189] [QnnPartitioner] quantized_decomposed.dequantize_per_tensor.default | Forced Passed</span><span class="log">[INFO qnn_partitioner.py:189] [QnnPartitioner] quantized_decomposed.dequantize_per_tensor.default | Forced Passed</span><span class="log">[INFO qnn_partitioner.py:189] [QnnPartitioner] quantized_decomposed.dequantize_per_channel.default | Forced Passed</span><span class="log">[INFO qnn_partitioner.py:189] [QnnPartitioner] quantized_decomposed.dequantize_per_channel.default | Forced Passed</span><span class="log">[INFO qnn_partitioner.py:189] [QnnPartitioner] aten._to_copy.default | Forced Passed</span><span class="log">[INFO qnn_partitioner.py:480] Qnn partitioner will delegate torch mutable buffer with the same I/O address during the runtime, so if your model contains mutable buffer, then you can get the better performance with skip_mutable_buffer=False. Buffers that are not floating point stay on CPU. If you encounter accuracy issue during the runtime, then please set `skip_mutable_buffer=True` and try again.</span><span class="log">[INFO qnn_preprocess.py:116] Visiting: quantized_decomposed_quantize_per_tensor_default, quantized_decomposed.quantize_per_tensor.default</span><span class="log">[INFO qnn_preprocess.py:116] Visiting: aten_permute_copy_default, aten.permute_copy.default</span><span class="log">[INFO qnn_preprocess.py:116] Visiting: aten_convolution_default, aten.convolution.default</span><span class="log">[INFO qnn_preprocess.py:116] Visiting: aten_relu_default, aten.relu.default</span><span class="log">[INFO qnn_preprocess.py:116] Visiting: aten_avg_pool2d_default, aten.avg_pool2d.default</span><span class="log">[INFO qnn_preprocess.py:116] Visiting: aten_permute_copy_default_1, aten.permute_copy.default</span><span class="log">[INFO qnn_preprocess.py:116] Visiting: aten_view_copy_default, aten.view_copy.default</span><span class="log">[INFO qnn_preprocess.py:116] Visiting: aten_linear_default, aten.linear.default</span><span class="log">[INFO qnn_preprocess.py:116] Visiting: quantized_decomposed_dequantize_per_tensor_default_2, quantized_decomposed.dequantize_per_tensor.default</span><span class="log">[INFO] [Qnn ExecuTorch]: Initialize Qnn backend parameters for Qnn executorch backend type 2</span><span class="log">[INFO] [Qnn ExecuTorch]: Caching: Caching is in SAVE MODE.</span><span class="log">[INFO] [Qnn ExecuTorch]: Running level=3 optimization.</span><span class="log">[ERROR] [Qnn ExecuTorch]:  &lt;E&gt; unexpected GraphHtpSettings option 66</span><span class="res"> </span><span class="log">[INFO] [Qnn ExecuTorch]: Destroy Qnn context</span><span class="log">[INFO] [Qnn ExecuTorch]: Destroy Qnn device</span><span class="log">[INFO] [Qnn ExecuTorch]: Destroy Qnn backend</span><span class="log">[INFO] [Qnn ExecuTorch]: Deserializing processed data using QnnContextCustomProtocol</span><span class="log">[INFO] [Qnn ExecuTorch]: Creating new backend bundle.</span><span class="log">[INFO] [Qnn ExecuTorch]: create QNN Logger with log_level 1</span><span class="log">[INFO] [Qnn ExecuTorch]: Initialize Qnn backend parameters for Qnn executorch backend type 2</span><span class="log">[INFO] [Qnn ExecuTorch]: Caching: Caching is in RESTORE MODE.</span><span class="log">[INFO] [Qnn ExecuTorch]: QnnContextCustomProtocol expected magic number: 0x5678abcd but get: 0x2000000</span><span class="log">[INFO] [Qnn ExecuTorch]: Running level=3 optimization.</span><span class="log">[INFO] [Qnn ExecuTorch]: Destroy Qnn context</span><span class="log">[INFO] [Qnn ExecuTorch]: Destroy Qnn device</span><span class="log">[INFO] [Qnn ExecuTorch]: Destroy Qnn backend</span><span class="res">Total delegated subgraphs: 1</span><span class="res">Number of delegated nodes: 10</span><span class="res">Number of non-delegated nodes: 1</span><span class="res"> </span><span class="res">A quantization loss  (PyTorch quantized vs float):    32.3 dB</span><span class="res">B conversion error   (emulator vs PyTorch quantized): 77.9 dB</span><span class="res">C total error        (emulator vs float):             32.3 dB</span></pre></details>
 
@@ -586,7 +1096,42 @@ qnn_executor_runner
 <p><strong>判斷方法：</strong> A 差就檢查量化。B 差就檢查轉換。不要只看 C。</p>
 <h2>真實案例（原因未明）</h2>
 <p>把輸入改成 32×32，池化大小改成 8：</p>
-<div class="run"><span aria-hidden="true">$</span><code>SIZE=32 POOL=8 python lab12_quant.py 8a8w</code><button type="button" data-copy="SIZE=32 POOL=8 python lab12_quant.py 8a8w">複製</button></div>
+<div class="lab" data-files="lab12_quant.py npu_utils.py"><div class="run"><span aria-hidden="true">$</span><input aria-label="指令" spellcheck="false" autocomplete="off" value="SIZE=32 POOL=8 python lab12_quant.py 8a8w"><button type="button" class="go">▶ 執行</button><button type="button" class="stop" hidden>■ 停止</button><button type="button" class="copy">複製</button></div><details class="code" open><summary>原始碼（可以修改）</summary><pre>&quot;&quot;&quot;Lab 12: quantize a small CNN yourself and separate the two sources of error.&quot;&quot;&quot;
+import os
+import sys
+
+import torch
+from executorch.backends.qualcomm.export_utils import make_quantizer
+from executorch.backends.qualcomm.quantizer.quantizer import QuantDtype
+from npu_utils import lower, run_emulator, sqnr_db
+from torchao.quantization.pt2e.quantize_pt2e import convert_pt2e, prepare_pt2e
+
+dtype = sys.argv[1] if len(sys.argv) &gt; 1 else &quot;8a8w&quot;
+torch.manual_seed(0)
+# Homework: size 32 and pool 8 change the B result. Set SIZE=32 POOL=8 in the shell.
+SIZE, POOL = int(os.environ.get(&quot;SIZE&quot;, 28)), int(os.environ.get(&quot;POOL&quot;, 7))
+model = torch.nn.Sequential(
+    torch.nn.Conv2d(3, 8, 3, padding=1), torch.nn.ReLU(), torch.nn.AvgPool2d(POOL),
+    torch.nn.Flatten(), torch.nn.Linear(8 * (SIZE // POOL) ** 2, 16),
+).eval()
+x = torch.randn(1, 3, SIZE, SIZE)
+
+quantizer = make_quantizer(quant_dtype=getattr(QuantDtype, &quot;use_&quot; + dtype), soc_model=&quot;SM8650&quot;)
+m = torch.export.export(model, (x,), strict=True).module()
+m = prepare_pt2e(m, quantizer)            # 1. insert observers
+for _ in range(16):                       # 2. calibrate: observe value ranges
+    m(torch.randn(1, 3, SIZE, SIZE))
+m = convert_pt2e(m)                       # 3. replace observers with quantize/dequantize
+
+with torch.no_grad():
+    fp, q = model(x), m(x)
+pte, info = lower(m, x, fp16=False)
+got = run_emulator(pte, x)
+print(info.get_summary())
+print(f&quot;A quantization loss  (PyTorch quantized vs float):    {sqnr_db(fp, q):.1f} dB&quot;)
+print(f&quot;B conversion error   (emulator vs PyTorch quantized): {sqnr_db(q, got):.1f} dB&quot;)
+print(f&quot;C total error        (emulator vs float):             {sqnr_db(fp, got):.1f} dB&quot;)
+</pre></details></div>
 
 <details class="rec"><summary>看真實輸出（48 行）</summary><pre tabindex="0"><span class="log">[WARNING backend_opinfo_adapter.py:98] The backend_opinfo module couldn&#x27;t be imported, so the abstract implementation will be used instead. This might be because the QNN SDK could not be set up, because $QNN_SDK_ROOT/lib/python isn&#x27;t included in your PYTHONPATH, or because the `BackendOpInfo` API isn&#x27;t available in your QNN SDK version. Note that the `BackendOpInfo` API is supported starting from QNN SDK 2.41 and above.</span><span class="log">[INFO] [Qnn ExecuTorch]: Creating new backend bundle.</span><span class="log">[INFO] [Qnn ExecuTorch]: create QNN Logger with log_level 1</span><span class="log">[INFO qnn_partitioner.py:262] [QnnPartitioner] aten.linear.default | True</span><span class="log">[INFO qnn_partitioner.py:262] [QnnPartitioner] aten.view_copy.default | True</span><span class="log">[INFO qnn_partitioner.py:262] [QnnPartitioner] aten.avg_pool2d.default | True</span><span class="log">[INFO qnn_partitioner.py:262] [QnnPartitioner] aten.relu.default | True</span><span class="log">[INFO qnn_partitioner.py:262] [QnnPartitioner] aten.convolution.default | True</span><span class="log">[INFO qnn_partitioner.py:189] [QnnPartitioner] quantized_decomposed.dequantize_per_tensor.default | Forced Passed</span><span class="log">[INFO qnn_partitioner.py:189] [QnnPartitioner] quantized_decomposed.dequantize_per_tensor.default | Forced Passed</span><span class="log">[INFO qnn_partitioner.py:189] [QnnPartitioner] quantized_decomposed.dequantize_per_channel.default | Forced Passed</span><span class="log">[INFO qnn_partitioner.py:189] [QnnPartitioner] quantized_decomposed.dequantize_per_channel.default | Forced Passed</span><span class="log">[INFO qnn_partitioner.py:189] [QnnPartitioner] aten._to_copy.default | Forced Passed</span><span class="log">[INFO qnn_partitioner.py:480] Qnn partitioner will delegate torch mutable buffer with the same I/O address during the runtime, so if your model contains mutable buffer, then you can get the better performance with skip_mutable_buffer=False. Buffers that are not floating point stay on CPU. If you encounter accuracy issue during the runtime, then please set `skip_mutable_buffer=True` and try again.</span><span class="log">[INFO qnn_preprocess.py:116] Visiting: quantized_decomposed_quantize_per_tensor_default, quantized_decomposed.quantize_per_tensor.default</span><span class="log">[INFO qnn_preprocess.py:116] Visiting: aten_permute_copy_default, aten.permute_copy.default</span><span class="log">[INFO qnn_preprocess.py:116] Visiting: aten_convolution_default, aten.convolution.default</span><span class="log">[INFO qnn_preprocess.py:116] Visiting: aten_relu_default, aten.relu.default</span><span class="log">[INFO qnn_preprocess.py:116] Visiting: aten_avg_pool2d_default, aten.avg_pool2d.default</span><span class="log">[INFO qnn_preprocess.py:116] Visiting: aten_permute_copy_default_1, aten.permute_copy.default</span><span class="log">[INFO qnn_preprocess.py:116] Visiting: aten_view_copy_default, aten.view_copy.default</span><span class="log">[INFO qnn_preprocess.py:116] Visiting: aten_linear_default, aten.linear.default</span><span class="log">[INFO qnn_preprocess.py:116] Visiting: quantized_decomposed_dequantize_per_tensor_default_2, quantized_decomposed.dequantize_per_tensor.default</span><span class="log">[INFO] [Qnn ExecuTorch]: Initialize Qnn backend parameters for Qnn executorch backend type 2</span><span class="log">[INFO] [Qnn ExecuTorch]: Caching: Caching is in SAVE MODE.</span><span class="log">[INFO] [Qnn ExecuTorch]: Running level=3 optimization.</span><span class="log">[ERROR] [Qnn ExecuTorch]:  &lt;E&gt; unexpected GraphHtpSettings option 66</span><span class="res"> </span><span class="log">[INFO] [Qnn ExecuTorch]: Destroy Qnn context</span><span class="log">[INFO] [Qnn ExecuTorch]: Destroy Qnn device</span><span class="log">[INFO] [Qnn ExecuTorch]: Destroy Qnn backend</span><span class="log">[INFO] [Qnn ExecuTorch]: Deserializing processed data using QnnContextCustomProtocol</span><span class="log">[INFO] [Qnn ExecuTorch]: Creating new backend bundle.</span><span class="log">[INFO] [Qnn ExecuTorch]: create QNN Logger with log_level 1</span><span class="log">[INFO] [Qnn ExecuTorch]: Initialize Qnn backend parameters for Qnn executorch backend type 2</span><span class="log">[INFO] [Qnn ExecuTorch]: Caching: Caching is in RESTORE MODE.</span><span class="log">[INFO] [Qnn ExecuTorch]: QnnContextCustomProtocol expected magic number: 0x5678abcd but get: 0x2000000</span><span class="log">[INFO] [Qnn ExecuTorch]: Running level=3 optimization.</span><span class="log">[INFO] [Qnn ExecuTorch]: Destroy Qnn context</span><span class="log">[INFO] [Qnn ExecuTorch]: Destroy Qnn device</span><span class="log">[INFO] [Qnn ExecuTorch]: Destroy Qnn backend</span><span class="res">Total delegated subgraphs: 1</span><span class="res">Number of delegated nodes: 10</span><span class="res">Number of non-delegated nodes: 1</span><span class="res"> </span><span class="res">A quantization loss  (PyTorch quantized vs float):    38.8 dB</span><span class="res">B conversion error   (emulator vs PyTorch quantized): 18.8 dB</span><span class="res">C total error        (emulator vs float):             18.8 dB</span></pre></details>
 
@@ -649,6 +1194,14 @@ qnn_executor_runner
 <li>LLM 需要 KV cache（暫存先前計算的記憶體）和專用執行程式，不在這門課內。入口是 <a class="src" href="https://github.com/pytorch/executorch/blob/v1.7.0/examples/qualcomm/oss_scripts/llama" target="_blank" rel="noopener"><code>llama</code></a>。</li>
 </ul><label class="done"><input type="checkbox"> 我達到這個單元的標準</label><nav class="pn"><a href="#u12">← 量化怎麼進入 QNN</a></nav></article></main>
 </div>
+<template id="norun"><p><b>這個頁面不能執行程式。</b>GitHub Pages 只能放靜態檔案。請從 Codespace 打開同一個網站：</p>
+<ol><li><a href="https://codespaces.new/ngyihsin/executorch-qnn-lab" target="_blank" rel="noopener">開啟 Codespace</a>，等安裝完成。</li>
+<li>Codespace 會打開這個網站。如果沒有，請到 PORTS 分頁，按 8000 旁邊的地球圖示。</li>
+<li>在那裡按「執行」。</li></ol>
+<p>你在這裡的修改不會帶過去。你也可以先看下方的真實輸出。</p></template>
+<script type="application/json" id="labs">{"lab11_fallback.py": "\"\"\"Lab 11: see one unsupported op split the graph, then replace it.\"\"\"\nimport sys\n\nimport torch\nfrom npu_utils import lower, run_emulator\n\nOPS = {\n    \"relu\": torch.relu,\n    \"erf\": torch.erf,  # the partitioner leaves this on the CPU\n    \"erf_tanh\": lambda x: torch.tanh(1.2 * x),  # approximation of erf, supported\n}\n\n\nclass Net(torch.nn.Module):\n    def __init__(self, op):\n        super().__init__()\n        self.a, self.b, self.op = torch.nn.Linear(8, 8), torch.nn.Linear(8, 8), op\n\n    def forward(self, x):\n        return self.b(self.op(self.a(x)))\n\n\nname = sys.argv[1] if len(sys.argv) > 1 else \"relu\"\ntorch.manual_seed(0)\nmodel = Net(OPS[name]).eval()\nx = torch.randn(1, 8)\npte, info = lower(model, x, fp16=True)\nprint(info.get_summary())\nprint(info.get_operator_delegation_dataframe().to_string())\ngot = run_emulator(pte, x)\nwith torch.no_grad():\n    print(\"max diff, emulator vs this model in PyTorch:\", (got - model(x)).abs().max().item())\n    if name == \"erf_tanh\":\n        model.op = torch.erf\n        print(\"max diff, emulator vs original erf model:  \", (got - model(x)).abs().max().item())\n", "lab12_quant.py": "\"\"\"Lab 12: quantize a small CNN yourself and separate the two sources of error.\"\"\"\nimport os\nimport sys\n\nimport torch\nfrom executorch.backends.qualcomm.export_utils import make_quantizer\nfrom executorch.backends.qualcomm.quantizer.quantizer import QuantDtype\nfrom npu_utils import lower, run_emulator, sqnr_db\nfrom torchao.quantization.pt2e.quantize_pt2e import convert_pt2e, prepare_pt2e\n\ndtype = sys.argv[1] if len(sys.argv) > 1 else \"8a8w\"\ntorch.manual_seed(0)\n# Homework: size 32 and pool 8 change the B result. Set SIZE=32 POOL=8 in the shell.\nSIZE, POOL = int(os.environ.get(\"SIZE\", 28)), int(os.environ.get(\"POOL\", 7))\nmodel = torch.nn.Sequential(\n    torch.nn.Conv2d(3, 8, 3, padding=1), torch.nn.ReLU(), torch.nn.AvgPool2d(POOL),\n    torch.nn.Flatten(), torch.nn.Linear(8 * (SIZE // POOL) ** 2, 16),\n).eval()\nx = torch.randn(1, 3, SIZE, SIZE)\n\nquantizer = make_quantizer(quant_dtype=getattr(QuantDtype, \"use_\" + dtype), soc_model=\"SM8650\")\nm = torch.export.export(model, (x,), strict=True).module()\nm = prepare_pt2e(m, quantizer)            # 1. insert observers\nfor _ in range(16):                       # 2. calibrate: observe value ranges\n    m(torch.randn(1, 3, SIZE, SIZE))\nm = convert_pt2e(m)                       # 3. replace observers with quantize/dequantize\n\nwith torch.no_grad():\n    fp, q = model(x), m(x)\npte, info = lower(m, x, fp16=False)\ngot = run_emulator(pte, x)\nprint(info.get_summary())\nprint(f\"A quantization loss  (PyTorch quantized vs float):    {sqnr_db(fp, q):.1f} dB\")\nprint(f\"B conversion error   (emulator vs PyTorch quantized): {sqnr_db(q, got):.1f} dB\")\nprint(f\"C total error        (emulator vs float):             {sqnr_db(fp, got):.1f} dB\")\n", "lab1_export.py": "\"\"\"Lab 1: export a model; then see why a data-dependent branch fails.\"\"\"\nimport torch\n\n\nclass Small(torch.nn.Module):\n    def __init__(self):\n        super().__init__()\n        self.fc = torch.nn.Linear(4, 2)\n\n    def forward(self, x):\n        return torch.relu(self.fc(x))\n\n\nclass Branch(torch.nn.Module):\n    def forward(self, x):\n        if x.sum() > 0:\n            return x + 1\n        return x - 1\n\n\nclass BranchFixed(torch.nn.Module):\n    def forward(self, x):\n        return torch.where(x.sum() > 0, x + 1, x - 1)\n\n\nif __name__ == \"__main__\":\n    x = (torch.randn(1, 4),)\n    print(torch.export.export(Small().eval(), x))\n    try:\n        torch.export.export(Branch(), x)\n        print(\"Branch: exported\")\n    except Exception as e:\n        print(\"Branch: export failed:\", type(e).__name__, str(e).splitlines()[0])\n    torch.export.export(BranchFixed(), x)\n    print(\"BranchFixed: exported\")\n", "lab2_cpu.py": "\"\"\"Lab 2: make a .pte and run it on the CPU, without and with XNNPACK.\"\"\"\nimport torch\nfrom executorch.backends.xnnpack.partition.xnnpack_partitioner import XnnpackPartitioner\nfrom executorch.devtools.backend_debug import get_delegation_info\nfrom executorch.exir import to_edge_transform_and_lower\nfrom executorch.runtime import Runtime\nfrom lab1_export import Small\n\ntorch.manual_seed(0)\nmodel, x = Small().eval(), torch.randn(1, 4)\nfor name, parts in ((\"portable\", []), (\"xnnpack\", [XnnpackPartitioner()])):\n    edge = to_edge_transform_and_lower(torch.export.export(model, (x,)), partitioner=parts)\n    print(f\"== {name}\\n\" + get_delegation_info(edge.exported_program().graph_module).get_summary())\n    path = f\"small_{name}.pte\"\n    with open(path, \"wb\") as f:\n        f.write(edge.to_executorch().buffer)\n    out = Runtime.get().load_program(path).load_method(\"forward\").execute([x])[0]\n    print(\"max diff from PyTorch:\", (out - model(x)).abs().max().item())\n", "lab_a_lowering.py": "\"\"\"Lab A: watch one model pass through every AOT stage and open the NPU binary.\n\nUsage: python lab_a_lowering.py [SM8650]\n\"\"\"\nimport json\nimport logging\nimport os\nimport pathlib\nimport subprocess\nimport sys\n\nimport torch\nfrom executorch.backends.qualcomm.python import PyQnnManagerAdaptor as PyQnn\nfrom executorch.backends.qualcomm.utils.utils import (\n    generate_htp_compiler_spec,\n    generate_qnn_executorch_compiler_spec,\n    get_soc_to_chipset_map,\n    to_edge_transform_and_lower_to_qnn,\n)\n\n\nclass Net(torch.nn.Module):\n    def __init__(self):\n        super().__init__()\n        self.conv = torch.nn.Conv2d(3, 8, 3, padding=1)\n\n    def forward(self, x):\n        return torch.erf(torch.relu(self.conv(x)))  # erf stays on the CPU\n\n\ndef ops(graph):\n    return [getattr(n.target, \"__name__\", str(n.target)) for n in graph.nodes if n.op == \"call_function\"]\n\n\nsoc = sys.argv[1] if len(sys.argv) > 1 else \"SM8650\"\nout = pathlib.Path(\"lab_a_out\")\nout.mkdir(exist_ok=True)\ntorch.manual_seed(0)\nmodel, x = Net().eval(), torch.randn(1, 3, 16, 16)\n\nep = torch.export.export(model, (x,), strict=True)\nprint(\"1. ATen graph      :\", ops(ep.graph))\n\n# The partitioner and preprocess report every decision at INFO level.\nlogging.getLogger().setLevel(logging.INFO)\nspec = generate_qnn_executorch_compiler_spec(\n    soc_model=get_soc_to_chipset_map()[soc],\n    backend_options=generate_htp_compiler_spec(use_fp16=True),\n)\nedge = to_edge_transform_and_lower_to_qnn(ep, None, spec)\nlogging.getLogger().setLevel(logging.WARNING)\n\ngm = edge.exported_program().graph_module\nprint(\"2. After lowering  :\", ops(gm.graph))\nfor name, sub in gm.named_children():\n    if not hasattr(sub, \"processed_bytes\"):\n        continue\n    print(f\"3. {name}: backend={sub.backend_id}, blob={len(sub.processed_bytes)} bytes\")\n    print(\"   ops inside      :\", ops(sub.original_module.graph))\n    # The blob is an ExecuTorch header followed by the QNN context binary.\n    ctx = out / f\"{name}_{soc}.bin\"\n    ctx.write_bytes(bytes(PyQnn.StripProtocol(sub.processed_bytes)))\n    info = ctx.with_suffix(\".json\")\n    tool = pathlib.Path(os.environ[\"QNN_SDK_ROOT\"]) / \"bin/x86_64-linux-clang/qnn-context-binary-utility\"\n    subprocess.run([str(tool), \"--context_binary\", str(ctx), \"--json_file\", str(info)],\n                   check=True, capture_output=True)\n    top = json.loads(info.read_text())[\"info\"]\n    print(\"4. Context binary  : socModel =\", top.get(\"socModel\"), \"| buildId =\", top.get(\"buildId\"))\n    for g in top[\"graphs\"]:\n        g = g[\"info\"]\n        print(\"   graph\", g[\"graphName\"])\n        for kind in (\"graphInputs\", \"graphOutputs\"):\n            for t in g[kind]:\n                t = t[\"info\"]\n                print(f\"   {kind[5:-1]:6} {t['name']} {t['dimensions']} {t['dataType']}\")\n\npte = out / f\"net_{soc}.pte\"\npte.write_bytes(edge.to_executorch().buffer)\nprint(\"5. Saved\", pte)\n", "lab_b_runtime.py": "\"\"\"Lab B: load Lab A's .pte, run it, and measure the NPU part and the CPU part.\n\nUsage: python lab_b_runtime.py [SM8650]     Run lab_a_lowering.py first.\n\"\"\"\nimport pathlib\nimport sys\nimport time\n\nimport torch\nfrom executorch.devtools import Inspector\nfrom executorch.runtime import Runtime\n\nsoc = sys.argv[1] if len(sys.argv) > 1 else \"SM8650\"\nout = pathlib.Path(\"lab_a_out\")\npte = out / f\"net_{soc}.pte\"\nif not pte.exists():\n    sys.exit(f\"{pte} is missing. Run: python lab_a_lowering.py {soc}\")\n\n\ndef say(text):\n    print(f\"\\n### {text}\", flush=True)\n\n\n# The same seed and order as Lab A give the same weights and the same input.\ntorch.manual_seed(0)\nconv, x = torch.nn.Conv2d(3, 8, 3, padding=1), torch.randn(1, 3, 16, 16)\nwith torch.no_grad():\n    expected = torch.erf(torch.relu(conv(x)))\n\nrt = Runtime.get()\nsay(\"1. register: backends in this process\")\nprint(rt.backend_registry.registered_backend_names)\n\n# A runtime option. It reaches QnnExecuTorchBackend::set_option.\nrt.backend_registry.set_option(\"QnnBackend\", {\"qnn_runtime_profile_level\": 2})\nprogram = rt.load_program(pte, enable_etdump=True, debug_buffer_size=1_000_000)\n\nsay(\"2. load_method: QnnBackend init\")\nt0 = time.perf_counter()\nmethod = program.load_method(\"forward\")\nt1 = time.perf_counter()\n\nsay(\"3. execute: 5 times\")\nfor _ in range(5):\n    got = method.execute([x])[0]\nt2 = time.perf_counter()\nprint(f\"load {1000 * (t1 - t0):.1f} ms, one run {1000 * (t2 - t1) / 5:.1f} ms (emulator, not a phone)\")\nprint(\"max diff from PyTorch:\", (got - expected).abs().max().item())\n\nsay(\"4. profile\")\netdump = out / \"etdump.etdp\"\nprogram.write_etdump_result_to_file(str(etdump), str(out / \"debug.bin\"))\ndf = Inspector(etdump_path=str(etdump)).to_dataframe()\nprint(df[[\"event_block_name\", \"event_name\", \"avg (ms)\"]].to_string())\n\nsay(\"5. destroy\")\ndel got, method, program\n", "lab_c_builder.py": "\"\"\"Lab C: remove the relu op builder, watch relu fall back, then write your own.\n\nUsage: python lab_c_builder.py removed | mine | original\nNo ExecuTorch source file changes: the lab edits the builder registry in memory.\n\"\"\"\nimport sys\n\nimport executorch.backends.qualcomm.python.PyQnnManagerAdaptor as PyQnn\nimport torch\nfrom executorch.backends.qualcomm.builders import node_visitor_manager as registry\nfrom executorch.backends.qualcomm.builders.node_visitor import NodeVisitor\nfrom executorch.backends.qualcomm.builders.qnn_constants import (\n    QNN_OP_PACKAGE_NAME_QTI_AISW,\n    OpRelu,\n)\nfrom npu_utils import lower, run_emulator\n\nmode = sys.argv[1] if len(sys.argv) > 1 else \"removed\"\nif mode != \"original\":\n    del registry._node_visitor_dict[\"aten.relu.default\"]\n\nif mode == \"mine\":\n\n    @registry.register_node_visitor\n    class MyRelu(NodeVisitor):\n        target = [\"aten.relu.default\"]\n\n        def define_node(self, node, nodes_to_wrappers):\n            print(\"MyRelu.define_node called for\", node)\n            native = PyQnn.Qnn_TensorType_t.QNN_TENSOR_TYPE_NATIVE\n            # 1. Describe the input and output tensors to QNN.\n            src = self.get_node(node.args[0])\n            inp = self.define_tensor(src, node, self.get_tensor(src, node), native, nodes_to_wrappers)\n            out = self.define_tensor(node, node, self.get_tensor(node, node), native, nodes_to_wrappers)\n            # 2. Create the QNN op and connect the tensors.\n            op = PyQnn.PyQnnOpWrapper(node.name, QNN_OP_PACKAGE_NAME_QTI_AISW, OpRelu.op_name)\n            op.AddInputTensors([inp])\n            op.AddOutputTensors([out])\n            return op\n\n\ntorch.manual_seed(0)\nmodel = torch.nn.Sequential(torch.nn.Linear(8, 8), torch.nn.ReLU(), torch.nn.Linear(8, 8)).eval()\nx = torch.randn(1, 8)\npte, info = lower(model, x, fp16=True)\nprint(info.get_summary())\ngot = run_emulator(pte, x)\nwith torch.no_grad():\n    print(\"max diff from PyTorch:\", (got - model(x)).abs().max().item())\n", "npu_utils.py": "\"\"\"Shared helpers: lower to the NPU, run on the x86 emulator, compare results.\"\"\"\nimport numpy as np\nfrom executorch.backends.qualcomm.utils.utils import (\n    generate_htp_compiler_spec,\n    generate_qnn_executorch_compiler_spec,\n    get_soc_to_chipset_map,\n    to_edge_transform_and_lower_to_qnn,\n)\nfrom executorch.devtools.backend_debug import get_delegation_info\nfrom executorch.runtime import Runtime\n\n\ndef lower(model, x, fp16, soc=\"SM8650\"):\n    spec = generate_qnn_executorch_compiler_spec(\n        soc_model=get_soc_to_chipset_map()[soc],\n        backend_options=generate_htp_compiler_spec(use_fp16=fp16),\n    )\n    edge = to_edge_transform_and_lower_to_qnn(model, (x,), spec)\n    info = get_delegation_info(edge.exported_program().graph_module)\n    return edge.to_executorch().buffer, info\n\n\ndef run_emulator(pte, x):\n    \"\"\"Run once. The .pte calls QnnBackend, which runs the x86 HTP emulator here.\"\"\"\n    method = Runtime.get().load_program(pte).load_method(\"forward\")\n    return method.execute([x])[0].clone()\n\n\ndef sqnr_db(ref, got):\n    ref, got = np.asarray(ref).ravel(), np.asarray(got).ravel()\n    noise = ((ref - got) ** 2).sum()\n    return float(\"inf\") if noise == 0 else 10 * np.log10((ref**2).sum() / noise)\n"}</script>
+<script src="vendor/codemirror.js"></script>
+<script src="vendor/python.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

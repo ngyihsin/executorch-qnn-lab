@@ -38,8 +38,30 @@ th{color:var(--dim);font-size:14px}
 .src{text-decoration:none}.src code{color:var(--cpu)}.src:hover code{text-decoration:underline}.src .loc{color:var(--dim)}
 .run{display:flex;align-items:center;gap:10px;background:var(--term);color:var(--term-ink);border-radius:8px;padding:9px 12px;margin:16px 0 8px}
 .run span{color:var(--term-dim)}
-.run code{background:none!important;flex:1;overflow-x:auto}
+.run input{flex:1;min-width:0;background:none;border:0;color:inherit;font:14.5px ui-monospace,Menlo,Consolas,monospace;padding:4px 0}
 .run button{background:none;border:1px solid var(--term-dim);color:var(--term-ink);border-radius:5px;padding:1px 10px;font-size:14px;white-space:nowrap}
+.run .go{background:#c9540f;border-color:#c9540f;color:#fff;font-weight:600}
+.lab{margin:16px 0}.lab .run{margin:0}
+.code{border:1px solid var(--line);border-radius:8px;margin:8px 0;background:var(--card)}
+.code summary{cursor:pointer;color:var(--cpu);font-size:15px;padding:5px 12px}
+.code>pre{margin:0;border:0;max-height:380px;overflow:auto}
+.tabs{display:flex;gap:6px;padding:4px 10px;border-block:1px solid var(--line);overflow-x:auto}
+.tabs button{background:none;border:0;border-radius:5px;color:var(--dim);font:13.5px ui-monospace,Menlo,Consolas,monospace;padding:3px 9px;white-space:nowrap}
+.tabs [aria-pressed=true]{background:var(--npu-bg);color:var(--ink)}
+.tabs .reset{margin-left:auto;font-family:inherit;border:1px solid var(--line)}
+.CodeMirror{height:auto;background:var(--card);color:var(--ink);font:13.5px/1.55 ui-monospace,Menlo,Consolas,"Noto Sans Mono CJK TC",monospace;border-radius:0 0 8px 8px}
+.CodeMirror-scroll{max-height:400px}
+.CodeMirror-gutters{background:var(--card);border-color:var(--line)}.CodeMirror-linenumber{color:var(--dim)}
+.CodeMirror-cursor{border-color:var(--ink)}.CodeMirror-selected,.CodeMirror-focused .CodeMirror-selected{background:var(--cpu-bg)}
+.cm-s-default .cm-keyword{color:var(--npu)}.cm-s-default .cm-def,.cm-s-default .cm-builtin{color:var(--cpu)}
+.cm-s-default .cm-string,.cm-s-default .cm-string-2{color:var(--ok)}.cm-s-default .cm-comment{color:var(--dim)}
+.cm-s-default .cm-number,.cm-s-default .cm-variable-2,.cm-s-default .cm-variable-3,.cm-s-default .cm-meta{color:inherit}
+.out{border:1px solid var(--line);border-radius:8px;margin:8px 0;padding:8px 14px;background:var(--card)}
+.out pre{background:var(--term);color:var(--term-ink);border:0;max-height:440px;overflow:auto;margin:6px 0}
+.out pre span{display:block;white-space:pre}.out .log{color:var(--term-dim)}
+.state{margin:0;font-weight:600}.state.good{color:var(--ok)}.state.err{color:var(--bad)}
+#live{color:var(--ok);font-size:14px;font-weight:600;white-space:nowrap}
+[hidden]{display:none!important}
 .rec summary{cursor:pointer;color:var(--cpu);font-size:15px}
 .rec pre{background:var(--term);color:var(--term-ink);border:0;max-height:440px;overflow:auto}
 .rec pre span{display:block;white-space:pre}.rec .log{color:var(--term-dim)}

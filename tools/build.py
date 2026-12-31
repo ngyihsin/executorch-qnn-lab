@@ -14,6 +14,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 REPO = "ngyihsin/executorch-qnn-lab"
 SRC = "https://github.com/pytorch/executorch/blob/v1.7.0/"
 CHECK = os.environ.get("EXECUTORCH_SRC")
+labs = {p.name: p.read_text() for p in sorted((ROOT / "labs").glob("*.py"))}
 quiz = json.loads((ROOT / "content/quiz.json").read_text())
 
 
@@ -44,9 +45,17 @@ def rec(m):
 
 
 def run(m):
+    """A runnable lab: command, source tabs, output. app.js adds the editor."""
     cmd = html.escape(m[1])
-    return (f'<div class="run"><span aria-hidden="true">$</span><code>{cmd}</code>'
-            f'<button type="button" data-copy="{cmd}">複製</button></div>')
+    main = re.search(r"\w+\.py", m[1])[0]
+    code = labs[main]
+    names = [main] + [n for n in labs if re.search(rf"^from {n[:-3]} import", code, re.M)]
+    return (f'<div class="lab" data-files="{" ".join(names)}"><div class="run"><span aria-hidden="true">$</span>'
+            f'<input aria-label="指令" spellcheck="false" autocomplete="off" value="{cmd}">'
+            f'<button type="button" class="go">▶ 執行</button><button type="button" class="stop" hidden>■ 停止</button>'
+            f'<button type="button" class="copy">複製</button></div>'
+            f'<details class="code" open><summary>原始碼（可以修改）</summary>'
+            f'<pre>{html.escape(code)}</pre></details></div>')
 
 
 def quiz_html(n):
@@ -86,6 +95,7 @@ for k, (n, group, title, text) in enumerate(units):
 page = (ROOT / "content/template.html").read_text()
 page = page.replace("{{NAV}}", nav).replace("{{BODY}}", body).replace("{{REPO}}", REPO)
 assert "{{" not in page, re.findall(r"\{\{.{0,40}", page)
+page = page.replace("/*LABS*/", json.dumps(labs, ensure_ascii=False).replace("<", "\\u003c"))
 (ROOT / "docs/index.html").write_text(page)
 (ROOT / "docs/.nojekyll").touch()
 print("built", len(units), "units,", len(page) // 1024, "KB")

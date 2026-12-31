@@ -34,11 +34,83 @@ function route() {
 addEventListener("hashchange", route);
 route();
 
-$$("[data-copy]").forEach(b => b.addEventListener("click", async () => {
-  try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = "已複製"; }
-  catch { b.textContent = "請手動複製"; }
-  setTimeout(() => { b.textContent = "複製"; }, 1500);
-}));
+/* Labs: edit the source here. Run needs server/serve.py, which puts a token in the page. */
+const SOURCE = JSON.parse($("#labs").textContent), token = $('meta[name="lab-token"]').content;
+const edits = store.edits || (store.edits = {}), docs = {}, tabs = [];
+$("#live").hidden = !token;
+if (token) $(".cta").hidden = true;
+const isEdited = n => docs[n] ? docs[n].getValue() !== SOURCE[n] : n in edits;
+const marks = () => tabs.forEach(([b, n]) => { b.textContent = n + (isEdited(n) ? " ●" : ""); });
+function sharedDoc(name) { // Every panel shows the same copy of a file.
+  if (!docs[name]) {
+    const d = docs[name] = CodeMirror.Doc(edits[name] ?? SOURCE[name], "python");
+    CodeMirror.on(d, "change", () => {
+      if (isEdited(name)) edits[name] = d.getValue(); else delete edits[name];
+      save(); marks();
+    });
+  }
+  return docs[name].linkedDoc({ sharedHist: true });
+}
+let running = null;
+function setupLab(root) {
+  const names = root.dataset.files.split(" "), box = $(".code", root), cmd = $("input", root);
+  const go = $(".go", root), stop = $(".stop", root), copy = $(".copy", root);
+  const bar = el("div", "tabs"), host = el("div"), reset = el("button", "reset", "還原");
+  $("pre", box).replaceWith(bar, host);
+  let name = names[0];
+  const views = {}, ed = CodeMirror(host, {
+    lineNumbers: true, indentUnit: 4, screenReaderLabel: "原始碼編輯器",
+    extraKeys: { "Ctrl-Enter": () => go.click(), "Cmd-Enter": () => go.click(), Tab: c => c.execCommand(c.somethingSelected() ? "indentMore" : "insertSoftTab"), Esc: () => reset.focus() },
+  });
+  const show = n => {
+    name = n; ed.swapDoc(views[n] || (views[n] = sharedDoc(n)));
+    $$("button[data-n]", bar).forEach(b => b.setAttribute("aria-pressed", b.dataset.n === n));
+  };
+  names.forEach(n => { const b = el("button", "", n); b.type = "button"; b.dataset.n = n; b.onclick = () => show(n); bar.append(b); tabs.push([b, n]); });
+  reset.type = "button"; reset.onclick = () => ed.setValue(SOURCE[name]);
+  bar.append(reset);
+  box.addEventListener("toggle", () => ed.refresh());
+  copy.onclick = async () => {
+    try { await navigator.clipboard.writeText(cmd.value); copy.textContent = "已複製"; } catch { copy.textContent = "請手動複製"; }
+    setTimeout(() => { copy.textContent = "複製"; }, 1500);
+  };
+  cmd.addEventListener("keydown", e => { if (e.key === "Enter") go.click(); });
+  const panel = () => { let p = $(".out", root); if (!p) { p = el("div", "out"); $(".run", root).after(p); } p.replaceChildren(); return p; };
+  go.onclick = async () => {
+    const p = panel();
+    if (!token) { p.append($("#norun").content.cloneNode(true)); return; }
+    if (running) { p.append(el("p", "", "另一個練習正在執行。請等它結束，或按「停止」。")); return; }
+    const state = el("p", "state", "執行中…"), pre = el("pre"); state.setAttribute("role", "status"); pre.tabIndex = 0; p.append(state, pre);
+    running = root; go.hidden = true; stop.hidden = false;
+    const t0 = performance.now(); let tail = "", rest = "";
+    const add = text => {
+      const end = pre.scrollHeight - pre.scrollTop - pre.clientHeight < 40;
+      const lines = (rest + text).split("\n"); rest = lines.pop();
+      lines.forEach(l => pre.append(el("span", /^\[(INFO|WARNING|ERROR)|^W\d{4} /.test(l) ? "log" : "res", l || " ")));
+      if (end) pre.scrollTop = pre.scrollHeight;
+    };
+    try {
+      const r = await fetch("api/run", { method: "POST", headers: { "X-Lab-Token": token, "Content-Type": "application/json" }, body: JSON.stringify({ command: cmd.value, files: edits }) });
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `HTTP ${r.status}`);
+      const rd = r.body.getReader(), dec = new TextDecoder();
+      for (;;) { const { done, value } = await rd.read(); if (done) break; const s = dec.decode(value, { stream: true }); tail = (tail + s).slice(-40); add(s); }
+      const m = /\[exit (-?\d+)\]$/.exec(tail), sec = ((performance.now() - t0) / 1000).toFixed(1);
+      if (!m) { add("\n"); state.textContent = "連線中斷"; }
+      else if (m[1] === "0") state.textContent = `完成，${sec} 秒`;
+      else state.textContent = m[1] === "-9" ? `已停止，${sec} 秒` : `程式出錯（exit ${m[1]}），${sec} 秒。看輸出的最後幾行。`;
+      state.classList.add(m && m[1] === "0" ? "good" : "err");
+    } catch (e) { state.textContent = "無法執行：" + (e instanceof TypeError ? "執行伺服器沒有回應。" : e.message); state.classList.add("err"); }
+    finally { running = null; go.hidden = false; stop.hidden = true; }
+  };
+  stop.onclick = () => fetch("api/stop", { method: "POST", headers: { "X-Lab-Token": token } }).catch(() => {});
+  show(name);
+  return () => ed.refresh();
+}
+const labRefresh = $$(".lab").map(r => [r, setupLab(r)]);
+marks();
+const refreshLabs = () => labRefresh.forEach(([r, f]) => { if (r.offsetParent) f(); });
+addEventListener("hashchange", refreshLabs);
+refreshLabs();
 
 $$(".q").forEach(q => $$(".opts button", q).forEach(b => b.addEventListener("click", () => {
   const ok = b.dataset.i === q.dataset.a;

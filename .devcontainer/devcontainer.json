@@ -8,6 +8,9 @@
     "PATH": "/home/vscode/qnn-lab/venv/bin:${containerEnv:PATH}"
   },
   "onCreateCommand": "bash .devcontainer/setup.sh",
+  "postStartCommand": "setsid nohup server/serve.sh > /tmp/serve.log 2>&1 < /dev/null & sleep 1",
+  "forwardPorts": [8000],
+  "portsAttributes": { "8000": { "label": "Course site with Run", "onAutoForward": "openBrowser" } },
   "customizations": {
     "vscode": {
       "extensions": ["ms-python.python"],

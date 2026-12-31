@@ -7,6 +7,8 @@
 <meta name="color-scheme" content="light dark">
 <title>ExecuTorch × Qualcomm NPU 實作課</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='3' fill='%23b4480f'/><path d='M4 8h8M8 4v8' stroke='white' stroke-width='2'/></svg>">
+<meta name="lab-token" content="">
+<link rel="stylesheet" href="vendor/codemirror.css">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -14,6 +16,7 @@
   <button id="menu" type="button" aria-expanded="false" aria-controls="side">單元</button>
   <a class="brand" href="#u0">ExecuTorch × QNN</a>
   <span id="prog" aria-live="polite"></span>
+  <span id="live" hidden>● 可以執行</span>
   <a class="cta" href="https://codespaces.new/{{REPO}}" target="_blank" rel="noopener">開啟 Codespace</a>
 </header>
 <div id="wrap">
@@ -21,6 +24,14 @@
     <p><a href="https://github.com/{{REPO}}">原始檔</a>　ExecuTorch v1.7.0</p></nav>
   <main id="main">{{BODY}}</main>
 </div>
+<template id="norun"><p><b>這個頁面不能執行程式。</b>GitHub Pages 只能放靜態檔案。請從 Codespace 打開同一個網站：</p>
+<ol><li><a href="https://codespaces.new/{{REPO}}" target="_blank" rel="noopener">開啟 Codespace</a>，等安裝完成。</li>
+<li>Codespace 會打開這個網站。如果沒有，請到 PORTS 分頁，按 8000 旁邊的地球圖示。</li>
+<li>在那裡按「執行」。</li></ol>
+<p>你在這裡的修改不會帶過去。你也可以先看下方的真實輸出。</p></template>
+<script type="application/json" id="labs">/*LABS*/</script>
+<script src="vendor/codemirror.js"></script>
+<script src="vendor/python.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
