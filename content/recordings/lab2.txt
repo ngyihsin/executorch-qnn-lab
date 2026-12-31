@@ -1,0 +1,12 @@
+== portable
+Total delegated subgraphs: 0
+Number of delegated nodes: 0
+Number of non-delegated nodes: 3
+
+max diff from PyTorch: 0.0
+== xnnpack
+Total delegated subgraphs: 1
+Number of delegated nodes: 2
+Number of non-delegated nodes: 1
+
+max diff from PyTorch: 0.0

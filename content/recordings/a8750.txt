@@ -1,0 +1,27 @@
+[INFO] [Qnn ExecuTorch]: Creating new backend bundle.
+[INFO] [Qnn ExecuTorch]: create QNN Logger with log_level 1
+[INFO qnn_partitioner.py:238] [QnnPartitioner] aten.erf.default | No node visitor, unsupported
+[INFO qnn_partitioner.py:262] [QnnPartitioner] aten.relu.default | True
+[INFO qnn_partitioner.py:262] [QnnPartitioner] aten.convolution.default | True
+[INFO qnn_partitioner.py:480] Qnn partitioner will delegate torch mutable buffer with the same I/O address during the runtime, so if your model contains mutable buffer, then you can get the better performance with skip_mutable_buffer=False. Buffers that are not floating point stay on CPU. If you encounter accuracy issue during the runtime, then please set `skip_mutable_buffer=True` and try again.
+[INFO qnn_preprocess.py:116] Visiting: aten_permute_copy_default, aten.permute_copy.default
+[INFO qnn_preprocess.py:116] Visiting: aten_convolution_default, aten.convolution.default
+[INFO qnn_preprocess.py:116] Visiting: aten_relu_default, aten.relu.default
+[INFO qnn_preprocess.py:116] Visiting: aten_permute_copy_default_1, aten.permute_copy.default
+[INFO] [Qnn ExecuTorch]: Initialize Qnn backend parameters for Qnn executorch backend type 2
+[INFO] [Qnn ExecuTorch]: Caching: Caching is in SAVE MODE.
+[INFO] [Qnn ExecuTorch]: Running level=3 optimization.
+[ERROR] [Qnn ExecuTorch]:  <E> unexpected GraphHtpSettings option 66
+
+[INFO] [Qnn ExecuTorch]: Destroy Qnn context
+[INFO] [Qnn ExecuTorch]: Destroy Qnn device
+[INFO] [Qnn ExecuTorch]: Destroy Qnn backend
+1. ATen graph      : ['conv2d.default', 'relu.default', 'erf.default']
+2. After lowering  : ['executorch_call_delegate', 'getitem', 'aten.erf.default']
+3. lowered_module_0: backend=QnnBackend, blob=53504 bytes
+   ops inside      : ['aten.convolution.default', 'aten.relu.default']
+4. Context binary  : socModel = 69 | buildId = v2.51.0.260929181845
+   graph forward
+   Input  input_0_x@0 [1, 3, 16, 16] QNN_DATATYPE_FLOAT_32
+   Output output_aten_permute_copy_default_1@0 [1, 8, 16, 16] QNN_DATATYPE_FLOAT_32
+5. Saved lab_a_out/net_SM8750.pte

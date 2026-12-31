@@ -1,0 +1,40 @@
+W1231 08:26:12.965000 93067 torch/fx/experimental/symbolic_shapes.py:9468] [1/0] Unable to find user code corresponding to {u0}
+
+def forward(self, arg0_1: "f32[1, 4]"):
+    # File: ~/labs/lab1_export.py:16 in forward, code: if x.sum() > 0:
+    sum_1: "f32[]" = torch.ops.aten.sum.default(arg0_1);  arg0_1 = None
+    gt: "b8[]" = torch.ops.aten.gt.Scalar(sum_1, 0);  sum_1 = None
+    ne: "b8[]" = torch.ops.aten.ne.Scalar(gt, 0);  gt = None
+    item: "Sym(Eq(u0, 1))" = torch.ops.aten.item.default(ne);  ne = item = None
+    
+
+def forward(self, arg0_1: "f32[1, 4]"):
+    # File: ~/labs/lab1_export.py:16 in forward, code: if x.sum() > 0:
+    sum_1: "f32[]" = torch.ops.aten.sum.default(arg0_1);  arg0_1 = None
+    gt: "b8[]" = torch.ops.aten.gt.Scalar(sum_1, 0);  sum_1 = None
+    ne: "b8[]" = torch.ops.aten.ne.Scalar(gt, 0);  gt = None
+    item: "Sym(Eq(u0, 1))" = torch.ops.aten.item.default(ne);  ne = item = None
+    
+ExportedProgram:
+    class GraphModule(torch.nn.Module):
+        def forward(self, p_fc_weight: "f32[2, 4]", p_fc_bias: "f32[2]", x: "f32[1, 4]"):
+            # File: ~/qnn-lab/venv/lib/python3.12/site-packages/torch/nn/modules/linear.py:134 in forward, code: return F.linear(input, self.weight, self.bias)
+            linear: "f32[1, 2]" = torch.ops.aten.linear.default(x, p_fc_weight, p_fc_bias);  x = p_fc_weight = p_fc_bias = None
+    
+            # File: ~/labs/lab1_export.py:11 in forward, code: return torch.relu(self.fc(x))
+            relu: "f32[1, 2]" = torch.ops.aten.relu.default(linear);  linear = None
+            return (relu,)
+    
+Graph signature:
+    # inputs
+    p_fc_weight: PARAMETER target='fc.weight'
+    p_fc_bias: PARAMETER target='fc.bias'
+    x: USER_INPUT
+    
+    # outputs
+    relu: USER_OUTPUT
+    
+Range constraints: {}
+
+Branch: export failed: GuardOnDataDependentSymNode Could not guard on data-dependent expression Eq(u0, 1) (unhinted: Eq(u0, 1)).
+BranchFixed: exported

@@ -1,0 +1,48 @@
+[WARNING backend_opinfo_adapter.py:98] The backend_opinfo module couldn't be imported, so the abstract implementation will be used instead. This might be because the QNN SDK could not be set up, because $QNN_SDK_ROOT/lib/python isn't included in your PYTHONPATH, or because the `BackendOpInfo` API isn't available in your QNN SDK version. Note that the `BackendOpInfo` API is supported starting from QNN SDK 2.41 and above.
+[INFO] [Qnn ExecuTorch]: Creating new backend bundle.
+[INFO] [Qnn ExecuTorch]: create QNN Logger with log_level 1
+[INFO qnn_partitioner.py:262] [QnnPartitioner] aten.linear.default | True
+[INFO qnn_partitioner.py:262] [QnnPartitioner] aten.view_copy.default | True
+[INFO qnn_partitioner.py:262] [QnnPartitioner] aten.avg_pool2d.default | True
+[INFO qnn_partitioner.py:262] [QnnPartitioner] aten.relu.default | True
+[INFO qnn_partitioner.py:262] [QnnPartitioner] aten.convolution.default | True
+[INFO qnn_partitioner.py:189] [QnnPartitioner] quantized_decomposed.dequantize_per_tensor.default | Forced Passed
+[INFO qnn_partitioner.py:189] [QnnPartitioner] quantized_decomposed.dequantize_per_tensor.default | Forced Passed
+[INFO qnn_partitioner.py:189] [QnnPartitioner] quantized_decomposed.dequantize_per_channel.default | Forced Passed
+[INFO qnn_partitioner.py:189] [QnnPartitioner] quantized_decomposed.dequantize_per_channel.default | Forced Passed
+[INFO qnn_partitioner.py:189] [QnnPartitioner] aten._to_copy.default | Forced Passed
+[INFO qnn_partitioner.py:480] Qnn partitioner will delegate torch mutable buffer with the same I/O address during the runtime, so if your model contains mutable buffer, then you can get the better performance with skip_mutable_buffer=False. Buffers that are not floating point stay on CPU. If you encounter accuracy issue during the runtime, then please set `skip_mutable_buffer=True` and try again.
+[INFO qnn_preprocess.py:116] Visiting: quantized_decomposed_quantize_per_tensor_default, quantized_decomposed.quantize_per_tensor.default
+[INFO qnn_preprocess.py:116] Visiting: aten_permute_copy_default, aten.permute_copy.default
+[INFO qnn_preprocess.py:116] Visiting: aten_convolution_default, aten.convolution.default
+[INFO qnn_preprocess.py:116] Visiting: aten_relu_default, aten.relu.default
+[INFO qnn_preprocess.py:116] Visiting: aten_avg_pool2d_default, aten.avg_pool2d.default
+[INFO qnn_preprocess.py:116] Visiting: aten_permute_copy_default_1, aten.permute_copy.default
+[INFO qnn_preprocess.py:116] Visiting: aten_view_copy_default, aten.view_copy.default
+[INFO qnn_preprocess.py:116] Visiting: aten_linear_default, aten.linear.default
+[INFO qnn_preprocess.py:116] Visiting: quantized_decomposed_dequantize_per_tensor_default_2, quantized_decomposed.dequantize_per_tensor.default
+[INFO] [Qnn ExecuTorch]: Initialize Qnn backend parameters for Qnn executorch backend type 2
+[INFO] [Qnn ExecuTorch]: Caching: Caching is in SAVE MODE.
+[INFO] [Qnn ExecuTorch]: Running level=3 optimization.
+[ERROR] [Qnn ExecuTorch]:  <E> unexpected GraphHtpSettings option 66
+
+[INFO] [Qnn ExecuTorch]: Destroy Qnn context
+[INFO] [Qnn ExecuTorch]: Destroy Qnn device
+[INFO] [Qnn ExecuTorch]: Destroy Qnn backend
+[INFO] [Qnn ExecuTorch]: Deserializing processed data using QnnContextCustomProtocol
+[INFO] [Qnn ExecuTorch]: Creating new backend bundle.
+[INFO] [Qnn ExecuTorch]: create QNN Logger with log_level 1
+[INFO] [Qnn ExecuTorch]: Initialize Qnn backend parameters for Qnn executorch backend type 2
+[INFO] [Qnn ExecuTorch]: Caching: Caching is in RESTORE MODE.
+[INFO] [Qnn ExecuTorch]: QnnContextCustomProtocol expected magic number: 0x5678abcd but get: 0x2000000
+[INFO] [Qnn ExecuTorch]: Running level=3 optimization.
+[INFO] [Qnn ExecuTorch]: Destroy Qnn context
+[INFO] [Qnn ExecuTorch]: Destroy Qnn device
+[INFO] [Qnn ExecuTorch]: Destroy Qnn backend
+Total delegated subgraphs: 1
+Number of delegated nodes: 10
+Number of non-delegated nodes: 1
+
+A quantization loss  (PyTorch quantized vs float):    32.3 dB
+B conversion error   (emulator vs PyTorch quantized): 77.9 dB
+C total error        (emulator vs float):             32.3 dB

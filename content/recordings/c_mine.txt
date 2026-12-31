@@ -1,0 +1,34 @@
+[INFO] [Qnn ExecuTorch]: Creating new backend bundle.
+[INFO] [Qnn ExecuTorch]: create QNN Logger with log_level 1
+[INFO qnn_partitioner.py:262] [QnnPartitioner] aten.linear.default | True
+[INFO qnn_partitioner.py:262] [QnnPartitioner] aten.relu.default | True
+[INFO qnn_partitioner.py:262] [QnnPartitioner] aten.linear.default | True
+[INFO qnn_partitioner.py:480] Qnn partitioner will delegate torch mutable buffer with the same I/O address during the runtime, so if your model contains mutable buffer, then you can get the better performance with skip_mutable_buffer=False. Buffers that are not floating point stay on CPU. If you encounter accuracy issue during the runtime, then please set `skip_mutable_buffer=True` and try again.
+[INFO qnn_preprocess.py:116] Visiting: aten_linear_default, aten.linear.default
+[INFO qnn_preprocess.py:116] Visiting: aten_relu_default, aten.relu.default
+[INFO qnn_preprocess.py:116] Visiting: aten_linear_default_1, aten.linear.default
+[INFO] [Qnn ExecuTorch]: Initialize Qnn backend parameters for Qnn executorch backend type 2
+[INFO] [Qnn ExecuTorch]: Caching: Caching is in SAVE MODE.
+[INFO] [Qnn ExecuTorch]: Running level=3 optimization.
+[ERROR] [Qnn ExecuTorch]:  <E> unexpected GraphHtpSettings option 66
+
+[INFO] [Qnn ExecuTorch]: Destroy Qnn context
+[INFO] [Qnn ExecuTorch]: Destroy Qnn device
+[INFO] [Qnn ExecuTorch]: Destroy Qnn backend
+[INFO] [Qnn ExecuTorch]: Deserializing processed data using QnnContextCustomProtocol
+[INFO] [Qnn ExecuTorch]: Creating new backend bundle.
+[INFO] [Qnn ExecuTorch]: create QNN Logger with log_level 1
+[INFO] [Qnn ExecuTorch]: Initialize Qnn backend parameters for Qnn executorch backend type 2
+[INFO] [Qnn ExecuTorch]: Caching: Caching is in RESTORE MODE.
+[INFO] [Qnn ExecuTorch]: QnnContextCustomProtocol expected magic number: 0x5678abcd but get: 0x2000000
+[INFO] [Qnn ExecuTorch]: Running level=3 optimization.
+[INFO] [Qnn ExecuTorch]: Destroy Qnn context
+[INFO] [Qnn ExecuTorch]: Destroy Qnn device
+[INFO] [Qnn ExecuTorch]: Destroy Qnn backend
+MyRelu.define_node called for aten_relu_default
+MyRelu.define_node called for aten_relu_default
+Total delegated subgraphs: 1
+Number of delegated nodes: 3
+Number of non-delegated nodes: 1
+
+max diff from PyTorch: 0.00010682642459869385
