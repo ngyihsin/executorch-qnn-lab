@@ -21,8 +21,9 @@ install_sdk() {
   [ -f "$LAB_HOME/sdk/.ok" ] && return
   local zip="$LAB_HOME/qnn.zip"
   echo "QNN SDK: downloading 3 GB from Qualcomm"
-  curl -fsSL --retry 5 --retry-all-errors -C - -o "$zip" "$URL"
-  echo "$SHA  $zip" | sha256sum -c - || { rm "$zip"; echo "Bad download, removed"; return 1; }
+  # Resume a partial file. If curl cannot resume, the checksum below decides.
+  curl -fsSL --retry 5 --retry-all-errors -C - -o "$zip" "$URL" || echo "curl stopped, checking the file"
+  echo "$SHA  $zip" | sha256sum -c - || { rm -f "$zip"; echo "Bad download, removed"; return 1; }
   # Keep only the x86 Linux files. This needs about 0.6 GB, not 7 GB.
   unzip -q -o "$zip" "qairt/$QNN/lib/x86_64-linux-clang/*" "qairt/$QNN/bin/x86_64-linux-clang/*" \
     "qairt/$QNN/LICENSE.pdf" "qairt/$QNN/*NOTICE*" "qairt/$QNN/sdk.yaml" -d "$LAB_HOME/sdk"
