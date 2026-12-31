@@ -1,0 +1,20 @@
+name: labs
+on:
+  workflow_dispatch:
+  push:
+    paths: [".devcontainer/**", "labs/**", ".github/workflows/labs.yml"]
+permissions:
+  contents: read
+jobs:
+  labs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the Codespace image
+        run: docker build -t lab .devcontainer
+      - name: Install and run every lab as the Codespace user
+        run: |
+          chmod -R a+rwX .
+          docker run --rm -u vscode -v "$PWD:/workspaces/lab" -w /workspaces/lab lab bash -c '
+            time bash .devcontainer/setup.sh && du -sh ~/qnn-lab && time bash .devcontainer/check.sh'
